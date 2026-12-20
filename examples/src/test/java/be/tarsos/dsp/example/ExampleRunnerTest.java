@@ -54,6 +54,7 @@ class ExampleRunnerTest {
         var types = new Reflections("be.tarsos.dsp").getSubTypesOf(TarsosDSPExampleStarter.class);
         var entries = discover(types, true, log);
         assertTrue(entries.stream().anyMatch(e -> e.name().equals("Pitch detector")));
+        assertTrue(entries.stream().anyMatch(e -> e.name().equals("Audio Explorer")));
         SwingUtilities.invokeAndWait(() -> {
             DemoStyle.install();
             assertTrue(chooser(entries).getPreferredSize().height > chooser(List.of()).getPreferredSize().height);

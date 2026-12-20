@@ -155,6 +155,7 @@ To see TarsosDSP in action there are a number of examples. These examples have e
 java -jar examples/build/libs/examples-all.jar
 ```
 
+Open **Audio Explorer** in the launcher to see the waveform, FFT spectrogram and pitch contour of a built-in arpeggio. Press **Play** to listen, or **Open audio…** to select a local file. Java Sound handles supported PCM files. Other formats require FFmpeg. Click either plot to seek, scroll to zoom, drag to pan, and toggle beat markers or pitch. Longer recordings use 30-second sections with **Previous** and **Next**. The time axes start at zero in each section.
 The launcher lists the supported Swing demos. For an offline introduction open **Audio compression** and press **Play** to hear the built-in loop, or choose a file. Microphone demos start with capture off. Choose an input and press **Start**. Use headphones for Echo and Flanger. Use **Stop** before switching devices and **Refresh** after connecting one. Experiments under `example/unverified` have separate entry points.
 
 To use the command line examples, execute the jar with the example name as first argument. For example `java -jar examples/build/libs/examples-all.jar feature_extractor pitch audio.mp3` starts the `feature_extractor` application to extract pitch from an audio file.

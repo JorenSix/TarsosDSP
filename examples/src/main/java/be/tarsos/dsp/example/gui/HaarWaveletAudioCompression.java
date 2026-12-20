@@ -30,7 +30,6 @@ import be.tarsos.dsp.BitDepthProcessor;
 import be.tarsos.dsp.GainProcessor;
 import be.tarsos.dsp.example.TarsosDSPExampleStarter;
 import be.tarsos.dsp.io.TarsosDSPAudioFormat;
-import be.tarsos.dsp.io.TarsosDSPAudioFloatConverter;
 import be.tarsos.dsp.io.UniversalAudioInputStream;
 import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.io.jvm.AudioPlayer;
@@ -51,7 +50,7 @@ import java.util.concurrent.ExecutionException;
 
 public class HaarWaveletAudioCompression extends JFrame {
     private static final long serialVersionUID = -7385116325411493047L;
-    private static final int RATE = 44100;
+    private static final int RATE = DemoMusic.RATE;
     private static final int BLOCK = 32;
 
     public HaarWaveletAudioCompression(String source) {
@@ -64,37 +63,10 @@ public class HaarWaveletAudioCompression extends JFrame {
         });
     }
 
-    /** Four bars of plucked arpeggios. Each beat fades to zero at both ends. */
-    private static byte[] music(TarsosDSPAudioFormat format) {
-        int[][] chords = {{60,64,67,71}, {57,60,64,67}, {53,57,60,64}, {55,59,62,69}};
-        int[] pattern = {0, 2, 1, 3, 2, 1, 3, 2};
-        int step = RATE / 4;
-        float[] samples = new float[chords.length * pattern.length * step];
-        int offset = 0;
-        for (int[] chord : chords) {
-            double bass = 220 * Math.pow(2, (chord[0] - 69) / 12.0);
-            for (int index : pattern) {
-                double pitch = 440 * Math.pow(2, (chord[index] - 69) / 12.0);
-                for (int i = 0; i < step; i++) {
-                    double t = i / (double) RATE;
-                    double phase = 2 * Math.PI * pitch * t;
-                    double envelope = Math.min(1, t * 250) * Math.exp(-7 * t)
-                            * Math.min(1, (step - 1 - i) / 512.0);
-                    samples[offset++] = (float) (envelope * (0.32 * Math.sin(phase)
-                            + 0.12 * Math.sin(2 * phase) + 0.06 * Math.sin(4 * phase)
-                            + 0.20 * Math.sin(2 * Math.PI * bass * t)));
-                }
-            }
-        }
-        byte[] pcm = new byte[samples.length * format.getFrameSize()];
-        TarsosDSPAudioFloatConverter.getConverter(format).toByteArray(samples, pcm);
-        return pcm;
-    }
-
     static AudioDispatcher open(String source) throws Exception {
         if (source == null) {
-            var format = new TarsosDSPAudioFormat(RATE, 16, 1, true, false);
-            var loop = new ByteArrayInputStream(music(format)) {
+            var format = DemoMusic.FORMAT;
+            var loop = new ByteArrayInputStream(DemoMusic.pcm()) {
                 @Override public int read(byte[] b, int off, int len) {
                     if (available() == 0) reset();
                     return super.read(b, off, len);

@@ -74,6 +74,7 @@ public final class DemoStyle {
         button.setBackground(INK);
         button.setRolloverEnabled(true);
         button.addChangeListener(event -> button.setBackground(
+                !button.isEnabled() ? RULE :
                 button.getModel().isRollover() || button.getModel().isPressed() ? ACCENT : INK));
         button.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override public void focusGained(java.awt.event.FocusEvent e) {
