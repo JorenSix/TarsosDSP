@@ -12,6 +12,15 @@ java {
 
 apply from: rootProject.file('gradle/java.gradle')
 
+// JDK 11 embeds wall-clock timestamps in nested Javadoc search ZIPs.
+javadoc {
+    javadocTool = javaToolchains.javadocToolFor {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+    options.addStringOption('-release', '11')
+    options.locale = 'en_US'
+}
+
 publishing {
     publications {
         mavenJava(MavenPublication) {
