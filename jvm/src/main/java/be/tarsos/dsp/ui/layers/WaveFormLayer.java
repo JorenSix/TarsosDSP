@@ -23,100 +23,63 @@
 
 package be.tarsos.dsp.ui.layers;
 
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.io.File;
-import java.io.IOException;
-
-import javax.sound.sampled.UnsupportedAudioFileException;
-
 import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
-import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.ui.Axis;
 import be.tarsos.dsp.ui.CoordinateSystem;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.geom.Rectangle2D;
+import java.io.File;
 
+/** Draws the visible min/max envelope at approximately one bucket per pixel. */
+public class WaveFormLayer extends AnalysisLayer {
+    private final CoordinateSystem cs;
+    private final File audioFile;
+    private WaveformSummary summary;
 
-public class WaveFormLayer implements Layer {
+    public WaveFormLayer(CoordinateSystem cs, File audioFile) {
+        this.cs = cs;
+        this.audioFile = audioFile;
+    }
 
-	private final Color waveFormColor;
-	private final CoordinateSystem cs; 
-	private final File audioFile;
-	
-	private float[] samples;
-	private float sampleRate;
-	
+    @Override public void draw(Graphics2D graphics) {
+        float start = cs.getMin(Axis.X);
+        float end = cs.getMax(Axis.X);
+        graphics.setColor(Color.GRAY);
+        graphics.drawLine((int) start, 0, (int) end, 0);
+        if (summary == null) return;
+        graphics.setColor(Color.BLACK);
+        double scale = cs.getDelta(Axis.Y) / 2.0;
+        double pixelHeight = 1 / Math.abs(graphics.getTransform().getScaleY());
+        Rectangle2D.Double rect = new Rectangle2D.Double();
+        summary.visible(start, end, Math.abs(graphics.getTransform().getScaleX()), (left, right, low, high) -> {
+            rect.setRect(left, low * scale, right - left, Math.max(pixelHeight, (high - low) * scale));
+            graphics.fill(rect);
+        });
+    }
 
-	public WaveFormLayer(CoordinateSystem cs,File audioFile) {
-		waveFormColor = Color.black;
-		this.cs = cs;
-		this.audioFile = audioFile;
-		initialise();
-	}
+    @Override void refresh() { initialise(); }
 
-	public void draw(Graphics2D graphics) {
-		graphics.setColor(waveFormColor);
-		this.drawWaveForm(graphics);
-	}
+    public void initialise() {
+        submit(task -> {
+            AudioDispatcher dispatcher = task.open(audioFile, 4096, 0);
+            dispatcher.setZeroPadLastBuffer(false);
+            WaveformSummary.Builder builder = new WaveformSummary.Builder();
+            dispatcher.addAudioProcessor(new AudioProcessor() {
+                @Override public boolean process(AudioEvent event) {
+                    builder.append(event.getFloatBuffer());
+                    return true;
+                }
+                @Override public void processingFinished() {}
+            });
+            dispatcher.run();
+            if (task.isCancelled()) throw new InterruptedException();
+            WaveformSummary result = builder.finish(dispatcher.getFormat().getSampleRate());
+            return () -> summary = result;
+        });
+    }
 
-	private void drawWaveForm(Graphics2D graphics) {
-		final int waveFormXMin = (int) cs.getMin(Axis.X);
-		final int waveFormXMax = (int) cs.getMax(Axis.X);
-		graphics.setColor(Color.GRAY);
-		graphics.drawLine(waveFormXMin, 0, waveFormXMax,0);
-		graphics.setColor(Color.BLACK);
-		if (samples != null && samples.length > 0) {
-			//graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-		
-			final int waveFormHeightInUnits = (int) cs.getDelta(Axis.Y);
-			final float lengthInMs = samples.length/sampleRate*1000;
-			final int amountOfSamples = samples.length;
-			
-			float sampleCalculateFactor = amountOfSamples / lengthInMs;
-			
-			int amplitudeFactor = waveFormHeightInUnits / 2;
-			
-			//every millisecond:
-			int step = 1;
-			
-			for (int i = Math.max(0, waveFormXMin); i < Math.min(waveFormXMax, lengthInMs); i+= step) {
-				int index = (int) (i * sampleCalculateFactor);
-				if (index < samples.length) {
-					graphics.drawLine(i, 0, i,(int) (samples[index] * amplitudeFactor));
-				}
-			}
-			//graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_OFF);
-		}
-	}
-
-	public void initialise() {
-		try {			
-			AudioDispatcher adp;
-			//max 20min
-			adp = AudioDispatcherFactory.fromFile(audioFile,44100*60*20, 0);
-			adp.setZeroPadLastBuffer(false);
-			
-			sampleRate = adp.getFormat().getSampleRate();
-			adp.addAudioProcessor(new AudioProcessor() {
-				public void processingFinished() {
-				}
-				public boolean process(AudioEvent audioEvent) {
-					float[] audioFloatBuffer = audioEvent.getFloatBuffer();
-					WaveFormLayer.this.samples = audioFloatBuffer.clone();
-					return true;
-				}
-			});
-			new Thread(adp).start();
-		} catch (UnsupportedAudioFileException e) {
-			e.printStackTrace();
-		} catch (IOException e2) {
-			e2.printStackTrace();
-		}
-	}
-
-	@Override
-	public String getName() {
-		return "Waveform layer";
-	}
+    @Override public String getName() { return "Waveform layer"; }
 }
