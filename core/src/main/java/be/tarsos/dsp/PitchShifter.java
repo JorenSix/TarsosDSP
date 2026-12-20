@@ -18,6 +18,7 @@ public class PitchShifter implements AudioProcessor{
 	private final float[] currentPhase;
 	private final float[] currentFrequencies;
 	private final float[] outputAccumulator;
+	private final float[] fftData, newMagnitudes, newFrequencies, newFFTData, audioBuffer;
 	private final float[] summedPhase;
 	
 	private  float[] previousPhase;
@@ -43,6 +44,11 @@ public class PitchShifter implements AudioProcessor{
 		this.excpt = 2.*Math.PI*(double)(size-overlap)/(double)size;
 		
 		fft = new FFT(size);
+		fftData = new float[size];
+		newMagnitudes = new float[size/2];
+		newFrequencies = new float[size/2];
+		newFFTData = new float[size];
+		audioBuffer = new float[size];
 		
 		currentMagnitudes = new float[size/2];
 		currentFrequencies = new float[size/2];
@@ -62,7 +68,7 @@ public class PitchShifter implements AudioProcessor{
 		//see http://downloads.dspdimension.com/smbPitchShift.cpp
 			
 		/* ***************** ANALYSIS ******************* */		
-		float[] fftData = audioEvent.getFloatBuffer().clone();
+		System.arraycopy(audioEvent.getFloatBuffer(), 0, fftData, 0, size);
 		
 		for(int i = 0 ; i<size ; i++){
 			float window = (float) (-.5*Math.cos(2.*Math.PI*(double)i/(double)size)+.5);
@@ -106,8 +112,8 @@ public class PitchShifter implements AudioProcessor{
 		
 		/* ***************** PROCESSING ******************* */
 		/* this does the actual pitch shifting */
-		float[] newMagnitudes = new float[size/2];
-		float[] newFrequencies = new float[size/2];
+		java.util.Arrays.fill(newMagnitudes, 0);
+		java.util.Arrays.fill(newFrequencies, 0);
 		
 		for(int i = 0 ; i < size/2 ; i++){
 			int index = (int)(i * pitchShiftRatio);
@@ -118,7 +124,7 @@ public class PitchShifter implements AudioProcessor{
 		}
 		
 		///Synthesis****
-		float[] newFFTData = new float[size];
+		java.util.Arrays.fill(newFFTData, 0);
 		
 		for(int i =0 ; i < size/2 ; i++){
 			
@@ -156,19 +162,16 @@ public class PitchShifter implements AudioProcessor{
 			float window = (float) (-.5*Math.cos(2.*Math.PI*(double)i/(double)size)+.5);
 			//outputAccumulator[i] += 2000*window*newFFTData[i]/(float) (size*osamp);
 			outputAccumulator[i] += window*newFFTData[i]/(float) osamp;
-			if(outputAccumulator[i] > 1.0 ||  outputAccumulator[i] < -1.0 ){
-				System.err.println("Clipping!");
-			}
+
 		}
 		
 		int stepSize = (int) (size/osamp);
 		
 		
 		
-		//Arrays.fill(audioBuffer, 0);
 		System.arraycopy(outputAccumulator, stepSize, outputAccumulator, 0, size);
 		
-		float[] audioBuffer = new float[audioEvent.getFloatBuffer().length];
+		java.util.Arrays.fill(audioBuffer, 0, size-stepSize, 0);
 		audioEvent.setFloatBuffer(audioBuffer);
 		System.arraycopy(outputAccumulator, 0, audioBuffer,size-stepSize, stepSize);
 		

@@ -93,6 +93,7 @@ public class SpectralPeakProcessor implements AudioProcessor {
 	 * The fft object used to calculate phase and magnitudes.
 	 */
 	private final FFT fft;
+	private final float[] fftData;
 
 	/**
 	 * The pahse info of the current frame.
@@ -118,6 +119,7 @@ public class SpectralPeakProcessor implements AudioProcessor {
 
 	public SpectralPeakProcessor(int bufferSize, int overlap, int sampleRate) {
 		fft = new FFT(bufferSize, new HammingWindow());
+		fftData = new float[bufferSize];
 
 		magnitudes = new float[bufferSize / 2];
 		currentPhaseOffsets = new float[bufferSize / 2];
@@ -135,8 +137,7 @@ public class SpectralPeakProcessor implements AudioProcessor {
 	}
 
 	private void calculateFFT(float[] audio) {
-		// Clone to prevent overwriting audio data
-		float[] fftData = audio.clone();
+		System.arraycopy(audio, 0, fftData, 0, fftData.length);
 		// Extract the power and phase data
 		fft.powerPhaseFFT(fftData, magnitudes, currentPhaseOffsets);
 	}
@@ -168,7 +169,8 @@ public class SpectralPeakProcessor implements AudioProcessor {
 		normalizeMagintudes();
 		
 		// 4. Store the current phase so it can be used for the next frequency estimates block. 
-		previousPhaseOffsets = currentPhaseOffsets.clone();
+		if (previousPhaseOffsets == null) previousPhaseOffsets = new float[currentPhaseOffsets.length];
+		System.arraycopy(currentPhaseOffsets, 0, previousPhaseOffsets, 0, currentPhaseOffsets.length);
 	
 		return true;		
 	}

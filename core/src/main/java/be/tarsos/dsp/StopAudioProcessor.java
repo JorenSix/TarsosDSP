@@ -24,8 +24,7 @@
 package be.tarsos.dsp;
 
 /**
- * Simply stops the audio processing 
- * pipeline if the stop time is reached.
+ * Skips downstream processors after the stop time. The source continues reading.
  * @author Joren Six
  *
  */

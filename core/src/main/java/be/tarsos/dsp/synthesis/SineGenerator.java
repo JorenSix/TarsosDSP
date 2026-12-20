@@ -48,11 +48,12 @@ public class SineGenerator implements AudioProcessor{
 		double sampleRate = audioEvent.getSampleRate();
 		double twoPiF = 2 * Math.PI * frequency;
 		double time = 0;
-		for(int i = 0 ; i < buffer.length ; i++){
-			time = i / sampleRate;
+		int start = audioEvent.getOverlap();
+		for(int i = start; i < buffer.length; i++){
+			time = (i - start) / sampleRate;
 			buffer[i] += (float) (gain * Math.sin(twoPiF * time + phase));
 		}
-		phase = twoPiF * buffer.length / sampleRate + phase;
+		phase = twoPiF * (buffer.length - start) / sampleRate + phase;
 		return true;
 	}
 

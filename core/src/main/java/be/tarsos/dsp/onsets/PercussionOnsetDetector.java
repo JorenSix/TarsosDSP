@@ -82,6 +82,7 @@ public class PercussionOnsetDetector implements AudioProcessor, OnsetDetector {
 	
 	public static final double DEFAULT_SENSITIVITY = 20;
 
+	private final float[] workspace;
 	private final FFT fft;
 
 	private final float[] priorMagnitudes;
@@ -142,6 +143,7 @@ public class PercussionOnsetDetector implements AudioProcessor, OnsetDetector {
 	 *            broadband total (dB). In [0-20].
 	 */
 	public PercussionOnsetDetector(float sampleRate, int bufferSize, OnsetHandler handler, double sensitivity, double threshold) {
+		workspace = new float[bufferSize];
 		fft = new FFT(bufferSize / 2);
 		this.threshold = threshold;
 		this.sensitivity = sensitivity;
@@ -154,7 +156,8 @@ public class PercussionOnsetDetector implements AudioProcessor, OnsetDetector {
 	
 	@Override
 	public boolean process(AudioEvent audioEvent) {
-		float[] audioFloatBuffer = audioEvent.getFloatBuffer();
+		float[] audioFloatBuffer = workspace;
+		System.arraycopy(audioEvent.getFloatBuffer(), 0, workspace, 0, workspace.length);
 		this.processedSamples += audioFloatBuffer.length;
 		this.processedSamples -= audioEvent.getOverlap();
 

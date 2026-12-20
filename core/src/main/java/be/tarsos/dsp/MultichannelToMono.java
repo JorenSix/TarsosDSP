@@ -24,14 +24,17 @@
 package be.tarsos.dsp;
 
 /**
- * Process multi channels audio to mono
+ * Converts interleaved floats to mono, with overlap measured in individual
+ * input samples. For PCM streams use {@link be.tarsos.dsp.io.MonoAudioInputStream}
+ * before dispatch so the event format also describes mono audio.
  */
-public class MultichannelToMono implements AudioProcessor{
-	
-	private int channels;
-	private boolean mean;
-	
-	public MultichannelToMono(int numberOfChannels,boolean meanOfchannels){
+public class MultichannelToMono implements AudioProcessor {
+	private final int channels;
+	private final boolean mean;
+	private float[] output;
+
+	public MultichannelToMono(int numberOfChannels, boolean meanOfchannels) {
+		if (numberOfChannels <= 0) throw new IllegalArgumentException("Expected positive channel count");
 		channels = numberOfChannels;
 		mean = meanOfchannels;
 	}
@@ -39,33 +42,25 @@ public class MultichannelToMono implements AudioProcessor{
 	@Override
 	public boolean process(AudioEvent audioEvent) {
 		float[] buffer = audioEvent.getFloatBuffer();
-		float[] newBuffer = new float[buffer.length/channels];
-		
-		if(mean){
-			if(channels==2){
-				for(int i = 0 ; i < buffer.length ; i = i + channels){
-					newBuffer[i/channels]=(buffer[i]+buffer[i+1])/2.0f;
-				}	
-			}else{
-				for(int i = 0 ; i < buffer.length ; i = i + channels){
-					double sum = 0;
-					for(int j = 0; j < channels;j++){
-						sum = sum + buffer[i+j];
-					}
-					newBuffer[i/channels]=(float) (sum/channels);
-				}	
-			}
-		}else{
-			for(int i = 0 ; i < buffer.length ; i = i + channels){
-				newBuffer[i/channels]=buffer[i];
+		if (buffer.length % channels != 0 || audioEvent.getOverlap() % channels != 0)
+			throw new IllegalArgumentException("Expected complete interleaved frames");
+		int frames = buffer.length / channels;
+		if (output == null || output.length != frames) output = new float[frames];
+		for (int i = 0; i < frames; i++) {
+			int offset = i * channels;
+			if (mean) {
+				double sum = 0;
+				for (int j = 0; j < channels; j++) sum += buffer[offset + j];
+				output[i] = (float) (sum / channels);
+			} else {
+				output[i] = buffer[offset];
 			}
 		}
-		
-		audioEvent.setFloatBuffer(newBuffer);
+		audioEvent.setFloatBuffer(output);
+		audioEvent.setOverlap(audioEvent.getOverlap() / channels);
 		return true;
 	}
 
 	@Override
-	public void processingFinished() {
-	}
+	public void processingFinished() {}
 }

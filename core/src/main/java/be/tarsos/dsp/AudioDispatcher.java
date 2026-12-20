@@ -25,114 +25,23 @@
 package be.tarsos.dsp;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-
-import be.tarsos.dsp.io.TarsosDSPAudioFloatConverter;
-import be.tarsos.dsp.io.TarsosDSPAudioFormat;
+import java.io.UncheckedIOException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import be.tarsos.dsp.io.TarsosDSPAudioInputStream;
+import be.tarsos.dsp.io.TarsosDSPAudioFormat;
 
-
-/**
- * This class plays a file and sends float arrays to registered AudioProcessor
- * implementors. This class can be used to feed FFT's, pitch detectors, audio players, ...
- * Using a (blocking) audio player it is even possible to synchronize execution of
- * AudioProcessors and sound. This behavior can be used for visualization.
- * @author Joren Six
- */
+/** Dispatches one stream on the calling thread. Use mono PCM or wrap interleaved input in {@link be.tarsos.dsp.io.MonoAudioInputStream}. */
 public class AudioDispatcher implements Runnable {
-
-
-	/**
-	 * Log messages.
-	 */
-	private static final Logger LOG = Logger.getLogger(AudioDispatcher.class.getName());
-
-	/**
-	 * The audio stream (in bytes), conversion to float happens at the last
-	 * moment.
-	 */
-	private final TarsosDSPAudioInputStream audioInputStream;
-
-	/**
-	 * This buffer is reused again and again to store audio data using the float
-	 * data type.
-	 */
-	private float[] audioFloatBuffer;
-
-	/**
-	 * This buffer is reused again and again to store audio data using the byte
-	 * data type.
-	 */
-	private byte[] audioByteBuffer;
-
-	/**
-	 * A list of registered audio processors. The audio processors are
-	 * responsible for actually doing the digital signal processing
-	 */
-	private final List<AudioProcessor> audioProcessors;
-
-	/**
-	 * Converter converts an array of floats to an array of bytes (and vice
-	 * versa).
-	 */
-	private final TarsosDSPAudioFloatConverter converter;
-	
+	private final ProcessorChain chain = new ProcessorChain();
 	private final TarsosDSPAudioFormat format;
-
-	/**
-	 * The floatOverlap: the number of elements that are copied in the buffer
-	 * from the previous buffer. Overlap should be smaller (strict) than the
-	 * buffer size and can be zero. Defined in number of samples.
-	 */
-	private int floatOverlap, floatStepSize;
-
-	/**
-	 * The overlap and stepsize defined not in samples but in bytes. So it
-	 * depends on the bit depth. Since the int datatype is used only 8,16,24,...
-	 * bits or 1,2,3,... bytes are supported.
-	 */
-	private int byteOverlap, byteStepSize;
-	
-	
-	/**
-	 * The number of bytes to skip before processing starts.
-	 */
+	private final AudioEvent audioEvent;
+	private final TarsosDSPAudioInputStream audioInputStream;
+	private final AudioBlockReader reader;
+	private final AtomicBoolean closed = new AtomicBoolean();
 	private long bytesToSkip;
-	
-	/**
-	 * Position in the stream in bytes. e.g. if 44100 bytes are processed and 16
-	 * bits per frame are used then you are 0.5 seconds into the stream.
-	 */
-	private long bytesProcessed;
-	
-	
-	/**
-	 * The audio event that is send through the processing chain.
-	 */
-	private AudioEvent audioEvent;
-	
-	/**
-	 * If true the dispatcher stops dispatching audio.
-	 */
-	private boolean stopped;
-	
-	/**
-	 * If true then the first buffer is only filled up to buffer size - hop size
-	 * E.g. if the buffer is 2048 and the hop size is 48 then you get 2000 times
-	 * zero 0 and 48 actual audio samples. During the next iteration you get
-	 * mostly zeros and 96 samples.
-	 */
+	private volatile long bytesProcessed;
 	private boolean zeroPadFirstBuffer;
-	
-	/**
-	 * If true then the last buffer is zero padded. Otherwise the buffer is
-	 * shortened to the remaining number of samples. If false then the audio
-	 * processors must be prepared to handle shorter audio buffers.
-	 */
-	private boolean zeroPadLastBuffer;
+	private boolean zeroPadLastBuffer = true;
 
 	/**
 	 * Create a new dispatcher from a stream.
@@ -147,30 +56,12 @@ public class AudioDispatcher implements Runnable {
 	 *            AudioBufferSize is common (512, 1024) for an FFT.
 	 */
 	public AudioDispatcher(final TarsosDSPAudioInputStream stream, final int audioBufferSize, final int bufferOverlap){
-		// The copy on write list allows concurrent modification of the list while
-		// it is iterated. A nice feature to have when adding AudioProcessors while
-		// the AudioDispatcher is running.
-		audioProcessors = new CopyOnWriteArrayList<AudioProcessor>();
 		audioInputStream = stream;
-
-		format = audioInputStream.getFormat();
-		
-			
-		setStepSizeAndOverlap(audioBufferSize, bufferOverlap);
-		
+		format = stream.getFormat();
+		reader = new AudioBlockReader(stream, audioBufferSize, bufferOverlap);
 		audioEvent = new AudioEvent(format);
-		audioEvent.setFloatBuffer(audioFloatBuffer);
-		audioEvent.setOverlap(bufferOverlap);
-		
-		converter = TarsosDSPAudioFloatConverter.getConverter(format);
-		
-		stopped = false;
-		
-		bytesToSkip = 0;
-		
-		zeroPadLastBuffer = true;
-	}	
-	
+		audioEvent.setFrameLength(stream.getFrameLength());
+	}
 	/**
 	 * Skip a number of seconds before processing the stream.
 	 * @param seconds The number of seconds to skip
@@ -192,17 +83,11 @@ public class AudioDispatcher implements Runnable {
 	 *            AudioBufferSize is common (512, 1024) for an FFT.
 	 */
 	public void setStepSizeAndOverlap(final int audioBufferSize, final int bufferOverlap){
-		audioFloatBuffer = new float[audioBufferSize];
-		floatOverlap = bufferOverlap;
-		floatStepSize = audioFloatBuffer.length - floatOverlap;
-
-		audioByteBuffer = new byte[audioFloatBuffer.length * format.getFrameSize()];
-		byteOverlap = floatOverlap * format.getFrameSize();
-		byteStepSize = floatStepSize * format.getFrameSize();
+		reader.resize(audioBufferSize, bufferOverlap);
 	}
 	
 	/**
-	 * if zero pad is true then the first buffer is only filled up to  buffer size - hop size
+	 * If enabled, the first block contains one hop of input preceded by zero overlap.
 	 * E.g. if the buffer is 2048 and the hop size is 48 then you get 2000x0 and 48 filled audio samples
 	 * @param zeroPadFirstBuffer true if the buffer should be zeroPadFirstBuffer, false otherwise.
 	 */
@@ -229,8 +114,7 @@ public class AudioDispatcher implements Runnable {
 	 *            The AudioProcessor to add.
 	 */
 	public void addAudioProcessor(final AudioProcessor audioProcessor) {
-		audioProcessors.add(audioProcessor);
-		LOG.fine("Added an audioprocessor to the list of processors: " + audioProcessor.toString());
+		chain.add(audioProcessor);
 	}
 	
 	/**
@@ -240,218 +124,58 @@ public class AudioDispatcher implements Runnable {
 	 *            The AudioProcessor to remove.
 	 */
 	public void removeAudioProcessor(final AudioProcessor audioProcessor) {
-		audioProcessors.remove(audioProcessor);
-		audioProcessor.processingFinished();
-		LOG.fine("Remove an audioprocessor to the list of processors: " + audioProcessor.toString());
+		chain.remove(audioProcessor);
 	}
 
+	@Override
 	public void run() {
-		
-		int bytesRead = 0;
-		
-		if(bytesToSkip!=0){
-			skipToStart();
+		try (AutoCloseableInput input = this::closeInput; ProcessorChain processors = chain) {
+			dispatch(processors);
 		}
-	
-		//Read the first (and in some cases last) audio block.
-		try {
-			//needed to get correct time info when skipping first x seconds
-			audioEvent.setBytesProcessed(bytesProcessed);
-			bytesRead = readNextAudioBlock();
-		} catch (IOException e) {
-			String message="Error while reading audio input stream: " + e.getMessage();	
-			LOG.warning(message);
-			throw new Error(message);
-		}
+	}
 
-		// As long as the stream has not ended
-		while (bytesRead != 0 && !stopped) {
-			
-			//Makes sure the right buffers are processed, they can be changed by audio processors.
-			for (final AudioProcessor processor : audioProcessors) {
-				if(!processor.process(audioEvent)){
-					//skip to the next audio processors if false is returned.
-					break;
-				}	
+	private void dispatch(ProcessorChain processors) {
+		try {
+			if (processors.isStopped()) return;
+			while (bytesProcessed < bytesToSkip && !processors.isStopped()) {
+				long skipped = audioInputStream.skip(bytesToSkip - bytesProcessed);
+				if (skipped <= 0) throw new IOException("Cannot skip to requested position");
+				bytesProcessed += skipped;
 			}
-			
-			if(!stopped){			
-				//Update the number of bytes processed;
-				bytesProcessed += bytesRead;
+			while (!processors.isStopped()) {
+				int count = reader.read(audioEvent, zeroPadFirstBuffer, zeroPadLastBuffer, processors);
+				if (count == 0) break;
 				audioEvent.setBytesProcessed(bytesProcessed);
-					
-				// Read, convert and process consecutive overlapping buffers.
-				// Slide the buffer.
-				try {
-					bytesRead = readNextAudioBlock();
-					audioEvent.setOverlap(floatOverlap);
-				} catch (IOException e) {
-					String message="Error while reading audio input stream: " + e.getMessage();	
-					LOG.warning(message);
-					throw new Error(message);
-				}
+				processors.process(audioEvent);
+				bytesProcessed += count;
 			}
-		}
-
-		// Notify all processors that no more data is available. 
-		// when stop() is called processingFinished is called explicitly, no need to do this again.
-		// The explicit call is to prevent timing issues.
-		if(!stopped){
-			stop();
-		}
-	}
-	
-	
-	private void skipToStart() {
-		long skipped = 0l;
-		try{
-			skipped = audioInputStream.skip(bytesToSkip);
-			if(skipped !=bytesToSkip){
-				throw new IOException();
-			}
-			bytesProcessed += bytesToSkip;
-		}catch(IOException e){
-			String message=String.format("Did not skip the expected amount of bytes,  %d skipped, %d expected!", skipped,bytesToSkip);	
-			LOG.warning(message);
-			throw new Error(message);
+		} catch (IOException ex) {
+			if (!cancelled) throw new UncheckedIOException(ex);
 		}
 	}
 
-	/**
-	 * Stops dispatching audio data.
-	 */
+	private volatile boolean cancelled;
+
+	private interface AutoCloseableInput extends AutoCloseable {
+		void close();
+	}
+
+	private void closeInput() {
+		if (closed.compareAndSet(false, true)) {
+			try {
+				audioInputStream.close();
+			} catch (IOException ex) {
+				throw new UncheckedIOException(ex);
+			}
+		}
+	}
+
+	/** Cancel processing. An active callback finishes before its cleanup runs. */
 	public void stop() {
-		stopped = true;
-		for (final AudioProcessor processor : audioProcessors) {
-			processor.processingFinished();
+		cancelled = true;
+		try (AutoCloseableInput input = this::closeInput) {
+			chain.close();
 		}
-		try {
-			audioInputStream.close();
-		} catch (IOException e) {
-			LOG.log(Level.SEVERE, "Closing audio stream error.", e);
-		}
-	}
-
-	/**
-	 * Reads the next audio block. It tries to read the number of bytes defined
-	 * by the audio buffer size minus the overlap. If the expected number of
-	 * bytes could not be read either the end of the stream is reached or
-	 * something went wrong.
-	 * 
-	 * The behavior for the first and last buffer is defined by their corresponding the zero pad settings. The method also handles the case if
-	 * the first buffer is also the last.
-	 * 
-	 * @return The number of bytes read.
-	 * @throws IOException
-	 *             When something goes wrong while reading the stream. In
-	 *             particular, an IOException is thrown if the input stream has
-	 *             been closed.
-	 */
-	private int readNextAudioBlock() throws IOException {
-		assert floatOverlap < audioFloatBuffer.length;
-		
-		// Is this the first buffer?
-		boolean isFirstBuffer = (bytesProcessed ==0 || bytesProcessed == bytesToSkip);
-		
-		final int offsetInBytes;
-		
-		final int offsetInSamples;
-		
-		final int bytesToRead;
-		//Determine the amount of bytes to read from the stream
-		if(isFirstBuffer && !zeroPadFirstBuffer){
-			//If this is the first buffer and we do not want to zero pad the
-			//first buffer then read a full buffer
-			bytesToRead =  audioByteBuffer.length;
-			// With an offset in bytes of zero;
-			offsetInBytes = 0;
-			offsetInSamples=0;
-		}else{
-			//In all other cases read the amount of bytes defined by the step size
-			bytesToRead = byteStepSize;
-			offsetInBytes = byteOverlap;
-			offsetInSamples = floatOverlap;
-		}
-		
-		//Shift the audio information using array copy since it is probably faster than manually shifting it.
-		// No need to do this on the first buffer
-		if(!isFirstBuffer && audioFloatBuffer.length == floatOverlap + floatStepSize ){
-			System.arraycopy(audioFloatBuffer,floatStepSize, audioFloatBuffer,0 ,floatOverlap);
-			/*
-			for(int i = floatStepSize ; i < floatStepSize+floatOverlap ; i++){
-				audioFloatBuffer[i-floatStepSize] = audioFloatBuffer[i];
-			}*/
-		}
-		
-		// Total amount of bytes read
-		int totalBytesRead = 0;
-		
-		// The amount of bytes read from the stream during one iteration.
-		int bytesRead=0;
-		
-		// Is the end of the stream reached?
-		boolean endOfStream = false;
-				
-		// Always try to read the 'bytesToRead' amount of bytes.
-		// unless the stream is closed (stopped is true) or no bytes could be read during one iteration 
-		while(!stopped && !endOfStream && totalBytesRead<bytesToRead){
-			try{
-				bytesRead = audioInputStream.read(audioByteBuffer, offsetInBytes + totalBytesRead , bytesToRead - totalBytesRead);
-			}catch(IndexOutOfBoundsException e){
-				// The pipe decoder generates an out of bounds if end
-				// of stream is reached. Ugly hack...
-				bytesRead = -1;
-			}
-			if(bytesRead == -1){
-				// The end of the stream is reached if the number of bytes read during this iteration equals -1
-				endOfStream = true;
-			}else{
-				// Otherwise add the number of bytes read to the total 
-				totalBytesRead += bytesRead;
-			}
-		}
-		
-		if(endOfStream){
-			// Could not read a full buffer from the stream, there are two options:
-			if(zeroPadLastBuffer){
-				//Make sure the last buffer has the same length as all other buffers and pad with zeros
-				for(int i = offsetInBytes + totalBytesRead; i < audioByteBuffer.length; i++){
-					audioByteBuffer[i] = 0;
-				}
-				converter.toFloatArray(audioByteBuffer, offsetInBytes, audioFloatBuffer, offsetInSamples, floatStepSize);
-			}else{
-				// Send a smaller buffer through the chain.
-				byte[] audioByteBufferContent = audioByteBuffer;
-				audioByteBuffer = new byte[offsetInBytes + totalBytesRead];
-				for(int i = 0 ; i < audioByteBuffer.length ; i++){
-					audioByteBuffer[i] = audioByteBufferContent[i];
-				}
-				int totalSamplesRead = totalBytesRead/format.getFrameSize();
-				audioFloatBuffer = new float[offsetInSamples + totalBytesRead/format.getFrameSize()];
-				converter.toFloatArray(audioByteBuffer, offsetInBytes, audioFloatBuffer, offsetInSamples, totalSamplesRead);
-				
-				
-			}			
-		}else if(bytesToRead == totalBytesRead) {
-			// The expected amount of bytes have been read from the stream.
-			if(isFirstBuffer && !zeroPadFirstBuffer){
-				converter.toFloatArray(audioByteBuffer, 0, audioFloatBuffer, 0, audioFloatBuffer.length);
-			}else{
-				converter.toFloatArray(audioByteBuffer, offsetInBytes, audioFloatBuffer, offsetInSamples, floatStepSize);
-			}
-		} else if(!stopped) {
-			// If the end of the stream has not been reached and the number of bytes read is not the
-			// expected amount of bytes, then we are in an invalid state; 
-			throw new IOException(String.format("The end of the audio stream has not been reached and the number of bytes read (%d) is not equal "
-					+ "to the expected amount of bytes(%d).", totalBytesRead,bytesToRead));
-		}
-		
-		
-		// Makes sure AudioEvent contains correct info.
-		audioEvent.setFloatBuffer(audioFloatBuffer);
-		audioEvent.setOverlap(offsetInSamples);
-		
-		return totalBytesRead; 
 	}
 
 	/**
@@ -467,7 +191,7 @@ public class AudioDispatcher implements Runnable {
 	 * @return The currently processed number of seconds.
 	 */
 	public float secondsProcessed(){
-		return bytesProcessed / (format.getSampleSizeInBits() / 8) / format.getSampleRate() / format.getChannels() ;
+		return bytesProcessed / format.getFrameSize() / format.getSampleRate() ;
 	}
 
 	/**
@@ -475,13 +199,13 @@ public class AudioDispatcher implements Runnable {
 	 * @param audioBuffer The audio buffer to use.
 	 */
 	public void setAudioFloatBuffer(float[] audioBuffer){
-		audioFloatBuffer = audioBuffer;
+		reader.setBuffer(audioBuffer);
 	}
 	/**
 	 * @return True if the dispatcher is stopped or the end of stream has been reached.
 	 */
 	public boolean isStopped(){
-		return stopped;
+		return chain.isStopped();
 	}
 	
 }

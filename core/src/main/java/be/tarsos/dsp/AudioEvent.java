@@ -61,7 +61,15 @@ public class AudioEvent {
 	/**
 	 * The length of the stream, expressed in sample frames rather than bytes
 	 */
-	private long frameLength;
+	private long frameLength = -1;
+
+	void setFrameLength(long frames) {
+		frameLength = frames;
+	}
+
+	long endFrame() {
+		return (bytesProcessed + bytesProcessing) / format.getFrameSize();
+	}
 	
 	/**
 	 * The number of bytes processed before this event. It can be used to calculate the time stamp for when this event started.
@@ -134,15 +142,15 @@ public class AudioEvent {
 	 * @return The time stamp at the beginning of the event in seconds.
 	 */
 	public double getTimeStamp(){
-		return bytesProcessed / format.getFrameSize() / format.getSampleRate();
+		return getSamplesProcessed() / format.getSampleRate();
 	}
 
 	/**
-	 * The timestamp at the end of the buffer (in seconds)
-	 * @return The timestamp at the end of the buffer (in seconds)
+	 * The timestamp after the last newly read source frame, excluding padding.
+	 * @return The timestamp after the last newly read source frame, excluding padding.
 	 */
 	public double getEndTimeStamp(){
-		return(bytesProcessed + bytesProcessing) / format.getFrameSize() / format.getSampleRate();
+		return endFrame() / format.getSampleRate();
 	}
 
 	/**
@@ -154,13 +162,13 @@ public class AudioEvent {
 	}
 
 	/**
-	 * Calculate the progress in percentage of the total number of frames.
+	 * Calculate the progress as a fraction of the total number of frames.
 	 * 
-	 * @return a percentage of processed frames or a negative number if the
+	 * @return a fraction of processed frames or a negative number if the
 	 *         number of frames is not known beforehand.
 	 */
 	public double getProgress(){
-		return bytesProcessed / format.getFrameSize() / (double) frameLength;
+		return frameLength > 0 ? getSamplesProcessed() / (double) frameLength : -1;
 	}
 	
 	/**
@@ -212,7 +220,7 @@ public class AudioEvent {
 	 * @return The dBSPL level for the buffer.
 	 */
 	public double getdBSPL() {
-		return soundPressureLevel(floatBuffer);
+		return SignalLevel.decibels(floatBuffer);
 	}
 	
 	/**
@@ -224,13 +232,7 @@ public class AudioEvent {
 	 *         the signal present in the current buffer.
 	 */
 	public static double calculateRMS(float[] floatBuffer){
-		double rms = 0.0;
-		for (int i = 0; i < floatBuffer.length; i++) {
-			rms += floatBuffer[i] * floatBuffer[i];
-		}
-		rms = rms / Double.valueOf(floatBuffer.length);
-		rms = Math.sqrt(rms);
-		return rms;
+		return SignalLevel.rms(floatBuffer);
 	}
 
 	/**
@@ -241,35 +243,12 @@ public class AudioEvent {
 	}
 
 	/**
-	 * Returns the dBSPL for a buffer.
-	 * 
-	 * @param buffer
-	 *            The buffer with audio information.
-	 * @return The dBSPL level for the buffer.
-	 */
-	private static double soundPressureLevel(final float[] buffer) {
-		double rms = calculateRMS(buffer);
-		return linearToDecibel(rms);
-	}
-	
-	/**
-	 * Converts a linear to a dB value.
-	 * 
-	 * @param value
-	 *            The value to convert.
-	 * @return The converted value.
-	 */
-	private static double linearToDecibel(final double value) {
-		return 20.0 * Math.log10(value);
-	}
-
-	/**
 	 * Checks whether this block of audio is silent
 	 * @param silenceThreshold the threshold in spl to use.
 	 * @return True if SPL is below the threshold. False otherwise.
 	 */
 	public boolean isSilence(double silenceThreshold) {
-		return soundPressureLevel(floatBuffer) < silenceThreshold;
+		return SignalLevel.decibels(floatBuffer) < silenceThreshold;
 	}
 
 	/**

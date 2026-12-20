@@ -56,7 +56,8 @@ public class BitDepthProcessor implements AudioProcessor {
 		// 2^3 - 1 = 7
 		float factor = (float) Math.pow(2, bitDepth)/2.0f - 1;
 		
-		for(int i = 0 ; i < buffer.length ; i++){
+		int start = audioEvent.getOverlap();
+		for(int i = start; i < buffer.length; i++){
 			//the float is scaled to the bith depth
 			// e.g. if the bit depth is 3 and the value is 0.3:
 			// ((int)(0.3 * 7)) / 7 = 0.28

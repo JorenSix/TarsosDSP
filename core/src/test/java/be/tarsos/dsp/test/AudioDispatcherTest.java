@@ -3,7 +3,6 @@ package be.tarsos.dsp.test;
 import java.io.File;
 import java.io.IOException;
 
-import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
@@ -21,28 +20,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class AudioDispatcherTest {
 
 	
-	public TarsosDSPAudioInputStream  getAudioInputStream()  {
-		File audioFile = TestUtilities.sineOf4000Samples();
-		AudioInputStream stream = null;
-		try {
-			stream = AudioSystem.getAudioInputStream(audioFile);
-		} catch (UnsupportedAudioFileException e) {
-			e.printStackTrace();
-		} catch (IOException e) {
-			e.printStackTrace();
-		}
-		
-		TarsosDSPAudioInputStream audioStream = new JVMAudioInputStream(stream);
-		return audioStream;
+	private TarsosDSPAudioInputStream getAudioInputStream() throws IOException, UnsupportedAudioFileException {
+		return new JVMAudioInputStream(AudioSystem.getAudioInputStream(TestUtilities.sineOf4000Samples()));
 	}
-	
+
 	public TarsosDSPAudioInputStream getAudioInputStreamPiped(){
 		File audioFile = TestUtilities.sineOf4000Samples();
 		return new PipedAudioStream(audioFile.getAbsolutePath()).getMonoStream(44100,0);
 	}
 	
 	@Test
-	public void testZeroPaddingFirstBuffer(){
+	public void testZeroPaddingFirstBuffer() throws IOException, UnsupportedAudioFileException {
 		testZeroPaddingFirstBufferForStream(getAudioInputStream());
 		testZeroPaddingFirstBufferForStream(getAudioInputStreamPiped());
 	}
@@ -92,7 +80,7 @@ public class AudioDispatcherTest {
 	 * Tests the case when the first buffer is immediately the last.
 	 */
 	@Test
-	public void testFirstAndLastBuffer(){
+	public void testFirstAndLastBuffer() throws IOException, UnsupportedAudioFileException {
 
 		testFirstAndLastBufferForStream(getAudioInputStream());
 		testFirstAndLastBufferForStream(getAudioInputStreamPiped());
@@ -102,7 +90,7 @@ public class AudioDispatcherTest {
 		final int bufferSize = 4096;
 		final int stepSize = 0;
 		final int totalSamples = 4000;
-		AudioDispatcher adp =  new AudioDispatcher(getAudioInputStream(), bufferSize, stepSize);
+		AudioDispatcher adp =  new AudioDispatcher(audioStream, bufferSize, stepSize);
 		adp.setZeroPadFirstBuffer(false);
 		adp.setZeroPadLastBuffer(false);
 		adp.addAudioProcessor(new AudioProcessor() {

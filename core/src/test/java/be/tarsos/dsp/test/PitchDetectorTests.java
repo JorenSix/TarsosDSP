@@ -25,98 +25,52 @@ package be.tarsos.dsp.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
 import be.tarsos.dsp.pitch.PitchDetector;
 import be.tarsos.dsp.pitch.PitchProcessor.PitchEstimationAlgorithm;
 import org.junit.jupiter.api.Test;
 
 public class PitchDetectorTests {
-	
-	@Test
-	public void testSine(){
-		float[] audioBuffer = TestUtilities.audioBufferSine();
-		for(PitchEstimationAlgorithm algorithm : PitchEstimationAlgorithm.values()){
-			PitchDetector detector = algorithm.getDetector(44100, 1024);
-			float pitch = 0;
-			float[] shortAudioBuffer = new float[1024];
-			
-			System.arraycopy(audioBuffer, 0, shortAudioBuffer, 0, shortAudioBuffer.length);
-			pitch = detector.getPitch(shortAudioBuffer).getPitch();
-			//System.out.println(String.format("%15s %8.3f Hz", algorithm, pitch));
-			assertEquals(440,pitch,1.5,"Expected about 440Hz for " + algorithm);
-			
-			System.arraycopy(audioBuffer, 1024, shortAudioBuffer, 0, shortAudioBuffer.length);
-			pitch = detector.getPitch(shortAudioBuffer).getPitch();
-			//System.out.println(String.format("%15s %8.3f Hz", algorithm, pitch));
-			assertEquals(440,pitch,1.5,"Expected about 440Hz for " + algorithm);
-			
-			System.arraycopy(audioBuffer, 2048, shortAudioBuffer, 0, shortAudioBuffer.length);
-			pitch = detector.getPitch(shortAudioBuffer).getPitch();
-			//System.out.println(String.format("%15s %8.3f Hz", algorithm, pitch));
-			assertEquals(440,pitch,1.5,"Expected about 440Hz for " + algorithm);
-		}
-	}
-	
-	@Test
-	public void testFlute(){
-		float[] audioBuffer = TestUtilities.audioBufferFlute();
-		for(PitchEstimationAlgorithm algorithm : PitchEstimationAlgorithm.values()){
-			PitchDetector detector = algorithm.getDetector(44100, 1024);
-			float pitch = 0;
-			float[] shortAudioBuffer = new float[1024];
-			System.arraycopy(audioBuffer, 2048, shortAudioBuffer, 0, shortAudioBuffer.length);
-			pitch = detector.getPitch(shortAudioBuffer).getPitch();
-			//System.out.println(String.format("%15s %8.3f Hz", algorithm, pitch));
-			assertEquals(442,pitch,2,"Expected about 442Hz for " + algorithm);
-		}
-		//System.out.println();
-	}
-	
-	@Test
-	public void testPiano(){
-		float[] audioBuffer = TestUtilities.audioBufferPiano();
-		for(PitchEstimationAlgorithm algorithm : PitchEstimationAlgorithm.values()){
-			PitchDetector detector = algorithm.getDetector(44100, 1024);
-			float pitch = 0;
-			float[] shortAudioBuffer = new float[1024];
-			
-			System.arraycopy(audioBuffer, 0, shortAudioBuffer, 0, shortAudioBuffer.length);
-			pitch = detector.getPitch(shortAudioBuffer).getPitch();
-			//System.out.println(String.format("%15s %8.3f Hz", algorithm, pitch));
-			assertEquals(443,pitch,3,"Expected about 440Hz for " + algorithm);
-		}
-		System.out.println();
-	}
-	
-	@Test
-	public void testLowPiano(){
-		float[] audioBuffer = TestUtilities.audioBufferLowPiano();
-		for(PitchEstimationAlgorithm algorithm : PitchEstimationAlgorithm.values()){
-			PitchDetector detector = algorithm.getDetector(44100, 1024);
-			float pitch = 0;
-			float[] shortAudioBuffer = new float[1024];
-			
-			System.arraycopy(audioBuffer, 0, shortAudioBuffer, 0, shortAudioBuffer.length);
-			pitch = detector.getPitch(shortAudioBuffer).getPitch();
-			//System.out.println(String.format("%15s %8.3f Hz", algorithm, pitch));
-			assertEquals(130.81,pitch,2,"Expected about 130.81Hz for " + algorithm);
-		}
-		//System.out.println();
-	}
-	
-	@Test
-	public void testHighFlute(){
-		float[] audioBuffer = TestUtilities.audioBufferHighFlute();
-		for(PitchEstimationAlgorithm algorithm : PitchEstimationAlgorithm.values()){
-			PitchDetector detector = algorithm.getDetector(44100, 1024);
-			float pitch = 0;
-			float[] shortAudioBuffer = new float[1024];
-			
-			System.arraycopy(audioBuffer, 3000, shortAudioBuffer, 0, shortAudioBuffer.length);
-			pitch = detector.getPitch(shortAudioBuffer).getPitch();
-			//System.out.println(String.format("%15s %8.3f Hz", algorithm, pitch));
-			//this fails with dynamic wavelet and amdf
-			//assertEquals("Expected about 1975.53Hz for " + algorithm,1975.53,pitch,30);
-		}
-		//System.out.println();
-	}	
+    private static void checkPitch(float[] samples, double hz, double tolerance, int... offsets) {
+        for (PitchEstimationAlgorithm algorithm : PitchEstimationAlgorithm.values()) {
+            PitchDetector detector = algorithm.getDetector(44100, 1024);
+            for (int offset : offsets) {
+                float[] frame = Arrays.copyOfRange(samples, offset, offset + 1024);
+                assertEquals(hz, detector.getPitch(frame).getPitch(), tolerance, algorithm + " at sample " + offset);
+            }
+        }
+    }
+
+    @Test
+    public void testSine() {
+        checkPitch(TestUtilities.audioBufferSine(), 440, 1.5, 0, 1024, 2048);
+    }
+
+    @Test
+    public void testFlute() {
+        checkPitch(TestUtilities.audioBufferFlute(), 442, 2, 2048);
+    }
+
+    @Test
+    public void testPiano() {
+        checkPitch(TestUtilities.audioBufferPiano(), 443, 3, 0);
+    }
+
+    @Test
+    public void testLowPiano() {
+        checkPitch(TestUtilities.audioBufferLowPiano(), 130.81, 2, 0);
+    }
+
+    @Test
+    public void testHighFlute() {
+        float[] audioBuffer = TestUtilities.audioBufferHighFlute();
+        // A direct Fourier scan of this excerpt peaks at 2012 Hz.
+        // Restrict this high-register check to YIN and McLeod methods.
+        for (PitchEstimationAlgorithm algorithm : new PitchEstimationAlgorithm[] {
+                PitchEstimationAlgorithm.YIN, PitchEstimationAlgorithm.FFT_YIN, PitchEstimationAlgorithm.MPM}) {
+            PitchDetector detector = algorithm.getDetector(44100, 1024);
+            float[] excerpt = Arrays.copyOfRange(audioBuffer, 3000, 4024);
+            assertEquals(2012, detector.getPitch(excerpt).getPitch(), 5, "High flute " + algorithm);
+        }
+    }
 }

@@ -36,6 +36,7 @@ import javax.sound.sampled.TargetDataLine;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
 import be.tarsos.dsp.AudioDispatcher;
+import be.tarsos.dsp.io.MonoAudioInputStream;
 import be.tarsos.dsp.io.PipedAudioStream;
 import be.tarsos.dsp.io.TarsosDSPAudioFloatConverter;
 import be.tarsos.dsp.io.TarsosDSPAudioInputStream;
@@ -269,4 +270,45 @@ public class AudioDispatcherFactory {
 	}
 	
 	
+
+    /**
+     * Dispatch a packed integer PCM file with all channels averaged.
+     * @param file packed integer PCM file
+     * @param size mono block size in frames
+     * @param overlap shared frames between consecutive blocks
+     * @return a dispatcher that owns the input stream
+     * @throws UnsupportedAudioFileException for unsupported audio formats
+     * @throws IOException if the file cannot be opened
+     */
+    public static AudioDispatcher fromFileMono(File file, int size, int overlap)
+            throws UnsupportedAudioFileException, IOException {
+        return fromFileMono(file, size, overlap, -1);
+    }
+
+    /**
+     * Dispatch a single zero-based channel, or -1 for the mean.
+     * @param file packed integer PCM file
+     * @param size mono block size in frames
+     * @param overlap shared frames between consecutive blocks
+     * @param channel zero-based channel index or -1 to average all channels
+     * @return a dispatcher that owns the input stream
+     * @throws UnsupportedAudioFileException for unsupported audio formats
+     * @throws IOException if the file cannot be opened
+     */
+    public static AudioDispatcher fromFileMono(File file, int size, int overlap, int channel)
+            throws UnsupportedAudioFileException, IOException {
+        AudioInputStream stream = AudioSystem.getAudioInputStream(file);
+        try {
+            AudioFormat format = stream.getFormat();
+            if ((!AudioFormat.Encoding.PCM_SIGNED.equals(format.getEncoding())
+                    && !AudioFormat.Encoding.PCM_UNSIGNED.equals(format.getEncoding()))
+                    || format.getFrameSize() != format.getChannels() * ((format.getSampleSizeInBits() + 7) / 8))
+                throw new UnsupportedAudioFileException("Expected packed integer PCM");
+            return new AudioDispatcher(new MonoAudioInputStream(new JVMAudioInputStream(stream), channel),
+                    size, overlap);
+        } catch (RuntimeException | UnsupportedAudioFileException ex) {
+            try { stream.close(); } catch (IOException close) { ex.addSuppressed(close); }
+            throw ex;
+        }
+    }
 }

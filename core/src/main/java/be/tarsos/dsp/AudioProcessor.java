@@ -36,6 +36,11 @@ package be.tarsos.dsp;
  * then play the sound. The chain of audio processor can be interrupted by returning
  * false in the process methods.
  * </p>
+ * <p>Events, sample arrays and analysis results are borrowed for the callback.
+ * Copy values you retain. Analyzers preserve audio, in-place effects normally
+ * start at the overlap, and transformers replacing a buffer must update its
+ * overlap. Timing always describes the source. Registration changes apply
+ * on the next block. Cleanup follows the last active callback.</p>
  * @author Joren Six
  */
 public interface AudioProcessor {
@@ -46,7 +51,7 @@ public interface AudioProcessor {
 	 * 
 	 * @param audioEvent
 	 *            The audio event that contains audio data.
-	 * @return False if the chain needs to stop here, true otherwise. This can
+	 * @return False skips downstream processors for this block only. True continues. This can
 	 *         be used to implement e.g. a silence detector.
 	 */
     boolean process(AudioEvent audioEvent);

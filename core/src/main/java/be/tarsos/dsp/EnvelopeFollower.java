@@ -103,7 +103,7 @@ public class EnvelopeFollower implements AudioProcessor {
 	@Override
 	public boolean process(AudioEvent audioEvent) {
 		float[] buffer = audioEvent.getFloatBuffer();
-		calculateEnvelope(buffer);
+		calculateEnvelope(buffer, audioEvent.getOverlap());
 		return true;
 	}
 
@@ -112,7 +112,11 @@ public class EnvelopeFollower implements AudioProcessor {
 	 * @param buffer The audio buffer.
 	 */
 	public void calculateEnvelope(float[] buffer){
-		for(int i = 0 ; i < buffer.length ; i++){
+		calculateEnvelope(buffer, 0);
+	}
+
+	private void calculateEnvelope(float[] buffer, int start) {
+		for(int i = start; i < buffer.length; i++){
 			float envelopeIn = Math.abs(buffer[i]);
 			if(envelopeOut < envelopeIn){
 				envelopeOut = envelopeIn + gainAttack * (envelopeOut - envelopeIn);

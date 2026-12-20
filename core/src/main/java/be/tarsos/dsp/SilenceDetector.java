@@ -65,38 +65,9 @@ public class SilenceDetector implements AudioProcessor {
 	 *         the signal present in the current buffer.
 	 */
 	public static double calculateRMS(float[] floatBuffer){
-		double rms = 0.0;
-		for (int i = 0; i < floatBuffer.length; i++) {
-			rms += floatBuffer[i] * floatBuffer[i];
-		}
-		rms = rms / Double.valueOf(floatBuffer.length);
-		rms = Math.sqrt(rms);
-		return rms;
+		return SignalLevel.rms(floatBuffer);
 	}
 
-	/**
-	 * Returns the dBSPL for a buffer.
-	 * 
-	 * @param buffer
-	 *            The buffer with audio information.
-	 * @return The dBSPL level for the buffer.
-	 */
-	private static double soundPressureLevel(final float[] buffer) {
-		double rms = calculateRMS(buffer);
-		return linearToDecibel(rms);
-	}
-
-	/**
-	 * Converts a linear to a dB value.
-	 * 
-	 * @param value
-	 *            The value to convert.
-	 * @return The converted value.
-	 */
-	private static double linearToDecibel(final double value) {
-		return 20.0 * Math.log10(value);
-	}
-	
 	double currentSPL = 0;
 	public double currentSPL(){
 		return currentSPL;
@@ -113,7 +84,7 @@ public class SilenceDetector implements AudioProcessor {
 	 *         false otherwise.
 	 */
 	public boolean isSilence(final float[] buffer, final double silenceThreshold) {
-		currentSPL = soundPressureLevel(buffer);
+		currentSPL = SignalLevel.decibels(buffer);
 		return currentSPL < silenceThreshold;
 	}
 

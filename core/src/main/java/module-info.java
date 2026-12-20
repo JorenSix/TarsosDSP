@@ -4,6 +4,7 @@ module TarsosDSP.core {
     exports be.tarsos.dsp.filters;
     exports be.tarsos.dsp.granulator;
     exports be.tarsos.dsp.io;
+    exports be.tarsos.dsp.mfcc;
     exports be.tarsos.dsp.onsets;
     exports be.tarsos.dsp.pitch;
     exports be.tarsos.dsp.resample;

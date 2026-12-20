@@ -41,7 +41,8 @@ public class NoiseGenerator implements AudioProcessor{
 	@Override
 	public boolean process(AudioEvent audioEvent) {
 		float[] buffer = audioEvent.getFloatBuffer();
-		for(int i = 0 ; i < buffer.length ; i++){
+		int start = audioEvent.getOverlap();
+		for(int i = start; i < buffer.length; i++){
 			buffer[i] += (float) (Math.random() * gain);
 		}
 		return true;

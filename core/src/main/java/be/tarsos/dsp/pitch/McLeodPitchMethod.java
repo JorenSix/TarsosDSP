@@ -191,7 +191,7 @@ public final class McLeodPitchMethod implements PitchDetector {
 				acf += audioBuffer[i] * audioBuffer[i + tau];
 				divisorM += audioBuffer[i] * audioBuffer[i] + audioBuffer[i + tau] * audioBuffer[i + tau];
 			}
-			nsdf[tau] = 2 * acf / divisorM;
+			nsdf[tau] = divisorM == 0 ? 0 : 2 * acf / divisorM;
 		}
 	}
 
@@ -257,7 +257,7 @@ public final class McLeodPitchMethod implements PitchDetector {
 			}
 
 		}
-		result.setProbability((float) highestAmplitude);
+		result.setProbability(Double.isFinite(highestAmplitude) ? (float) highestAmplitude : -1f);
 		result.setPitch(pitch);
 		result.setPitched(pitch != -1);
 		

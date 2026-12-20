@@ -65,8 +65,9 @@ public class PitchProcessor implements AudioProcessor {
 		 */
 		DYNAMIC_WAVELET,
 		/**
-		 * Returns the frequency of the FFT-bin with most energy.
+		 * @deprecated Historical alias for YIN. Use YIN explicitly.
 		 */
+		@Deprecated
 		FFT_PITCH,
 		/**
 		 * A pitch extractor that extracts the Average Magnitude Difference

@@ -89,10 +89,10 @@ public class FFT {
 	 */
 	public void complexForwardTransform(final float[] data) {
 		if(windowFunction!=null){
-			for(int i = 0 ; i < data.length ; i++){
-				data[i] = data[i] * window[i];
+			for(int i = 0; i < fftSize; i++){
+				data[2*i] *= window[i];
+				data[2*i+1] *= window[i];
 			}
-			//windowFunction.apply(data);
 		}
 		fft.complexForward(data);
 	}

@@ -10,7 +10,7 @@ To show the capabilities of the library, [TarsosDSP example applications](http:/
 
 ## Quickly Getting Started with TarsosDSP
 
-The source code of TarsosDSP is compatible with Java 11.
+The core and JVM libraries target Java 11. Use JDK 17 to run the Gradle wrapper and build the examples.
 
 Add this to your **build.gradle** file:
 
@@ -74,12 +74,39 @@ cd TarsosDSP
 
 The library is separated into three module folders: the main core functionality is found in `core/src/main/java`, TarsosDSP example applications are found in `examples/src/main/java`, and JVM audio I/O in `jvm/src/main/java`.
 
+### Processing audio blocks
+
+For a stereo or multichannel integer PCM WAV file, convert to mono before dispatch.
+The legacy `fromFile` factory passes the original format through. Its dispatcher
+assumes one sample per frame and can lose channels and frames on interleaved input.
+
+```java
+AudioDispatcher mix = AudioDispatcherFactory.fromFileMono(file, 1024, 512);
+AudioDispatcher left = AudioDispatcherFactory.fromFileMono(file, 1024, 512, 0);
+```
+
+The first factory averages all channels. The second selects a zero-based channel.
+Each dispatcher owns its stream. Run it or call `stop()` to close it. When supplying
+your own PCM stream, wrap it in `MonoAudioInputStream` before constructing the dispatcher.
+
+- Processors run in registration order. Returning `false` skips the rest of the current block. Calling `stop()` ends the stream. Cleanup runs once per registration, after any active callback finishes.
+- Events and sample arrays are reused. Copy data that must outlive a callback. Analyzers preserve audio, effects process fresh samples starting at `getOverlap()`, and transformers can replace the buffer and adjust overlap.
+- Timestamps describe newly read source frames, excluding overlap and padding. Progress is a fraction at the start of the block, or -1 for an unknown length.
+- `RateTransposer` emits variable-length, non-overlapping blocks. During filter warmup it can skip downstream processing. For offline conversion with an explicit final flush use `Resampler`.
+
+### Measuring processing costs
+
+The optional JMH project benchmarks FastYin and MFCC at two sample rates and block sizes.
+Run `./gradlew -Pbenchmarks :benchmarks:run --args="-f 1 -wi 3 -i 5 -prof gc"` to report
+throughput, latency percentiles and allocation per block. Compare processing time to the
+hop duration (new samples divided by sample rate). JMH is isolated from the published libraries.
+
 ## TarsosDSP Examples
 
 To see TarsosDSP in action there are a number of examples. These examples have either a graphical user interface or a command line interface. To see a window in which you can start all GUI examples the jar file needs to be started without arguments:
 
 ```bash
-gradle shadowJar
+./gradlew shadowJar
 java -jar examples/build/libs/examples-all.jar
 ```
 

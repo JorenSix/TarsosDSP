@@ -103,6 +103,9 @@ public class ComplexOnsetDetector implements AudioProcessor, OnsetDetector{
 	 */
 	public ComplexOnsetDetector(int fftSize,double peakThreshold,double minimumInterOnsetInterval,double silenceThreshold){
 		fft = new FFT(fftSize,new HannWindow());
+		data = new float[fftSize];
+		power = new float[fftSize/2];
+		phase = new float[fftSize/2];
 		this.silenceThreshold = silenceThreshold;
 		this.minimumInterOnsetInterval = minimumInterOnsetInterval;
 		
@@ -151,11 +154,11 @@ public class ComplexOnsetDetector implements AudioProcessor, OnsetDetector{
 	}
 	
 	
+	private final float[] data, power, phase;
+
 	private void onsetDetection(AudioEvent audioEvent){
 		//calculate the complex fft (the magnitude and phase)
-		float[] data = audioEvent.getFloatBuffer().clone();
-		float[] power = new float[data.length/2];
-		float[] phase = new float[data.length/2];
+		System.arraycopy(audioEvent.getFloatBuffer(), 0, data, 0, data.length);
 		fft.powerPhaseFFT(data, power, phase);
 		
 		float onsetValue = 0;

@@ -1,0 +1,9 @@
+plugins { id 'application' }
+repositories { mavenCentral() }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+dependencies {
+    implementation project(':core')
+    implementation 'org.openjdk.jmh:jmh-core:1.37'
+    annotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
+}
+application { mainClass = 'org.openjdk.jmh.Main' }

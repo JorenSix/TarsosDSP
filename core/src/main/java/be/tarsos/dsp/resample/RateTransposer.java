@@ -28,58 +28,74 @@ import be.tarsos.dsp.AudioProcessor;
 
 
 /**
- * Sample rate transposer. Changes sample rate by using  interpolation 
- * 
- * Together with the time stretcher this can be used for pitch shifting.
+ * Streaming rate conversion for pitch shifting. A factor of 0.5 doubles pitch
+ * at the original playback rate, and 2.0 halves it. Only fresh samples enter
+ * the filter. Output blocks have no overlap and can vary in length.
+ * The filter needs lookahead, so the first blocks may produce no output.
+ * For offline conversion with explicit tail flushing use {@link Resampler}.
  * @author Joren Six
  */
 public class RateTransposer implements AudioProcessor {
+	private volatile double factor;
+	private final Resampler resampler = new Resampler(false, 0.1, 4.0);
+	private final Buffers buffers = new Buffers();
+	private float[] output = new float[0];
+	private float[] alternate = output;
 
-	private double factor;
-    private Resampler r;
-    
-	/**
-	 * Create a new sample rate transposer. The factor determines the new sample
-	 * rate. E.g. 0.5 is half the sample rate, 1.0 does not change a thing and
-	 * 2.0 doubles the samplerate. If the samples are played at the original
-	 * speed the pitch doubles (0.5), does not change (1.0) or halves (0.5)
-	 * respectively. Playback length follows the same rules, obviously.
-	 * 
-	 * @param factor
-	 *            Determines the new sample rate. E.g. 0.5 is half the sample
-	 *            rate, 1.0 does not change a thing and 2.0 doubles the sample
-	 *            rate. If the samples are played at the original speed the
-	 *            pitch doubles (0.5), does not change (1.0) or halves (0.5)
-	 *            respectively. Playback length follows the same rules,
-	 *            obviously.
-	 */
-	public RateTransposer(double factor){
+	public RateTransposer(double factor) {
 		this.factor = factor;
-		r= new Resampler(false,0.1,4.0);
 	}
-	
-	public void setFactor(double tempo){
+
+	public void setFactor(double tempo) {
 		this.factor = tempo;
 	}
-	
+
 	@Override
 	public boolean process(AudioEvent audioEvent) {
-		float[] src = audioEvent.getFloatBuffer();
-		//Creation of float array in loop could be prevented if src.length is known beforehand...
-		//Possible optimization is to instantiate it outside the loop and get a pointer to the 
-		//array here, in the process method method.
-		float[] out = new float[(int) (src.length * factor)];
-		r.process(factor, src, 0, src.length, false, out, 0, out.length);
-		//The size of the output buffer changes (according to factor). 
-		audioEvent.setFloatBuffer(out);
-		//Update overlap offset to match new buffer size
-		audioEvent.setOverlap((int) (audioEvent.getOverlap() * factor));
-		return true;
+		buffers.input = audioEvent.getFloatBuffer();
+		buffers.position = audioEvent.getOverlap();
+		buffers.generated = 0;
+		resampler.process(factor, buffers, false);
+		buffers.input = null;
+
+		// Fractional ratios commonly alternate between two adjacent block sizes.
+		if (output.length != buffers.generated) {
+			float[] next = alternate.length == buffers.generated ? alternate : new float[buffers.generated];
+			alternate = output;
+			output = next;
+		}
+		System.arraycopy(buffers.workspace, 0, output, 0, output.length);
+		audioEvent.setFloatBuffer(output);
+		audioEvent.setOverlap(0);
+		return output.length != 0;
 	}
 
 	@Override
-	public void processingFinished() {
+	public void processingFinished() {}
 
+	/** Accept the full result, even if the resampler emits several chunks. */
+	private static final class Buffers implements SampleBuffers {
+		private float[] input;
+		private float[] workspace = new float[0];
+		private int position;
+		private int generated;
+
+		@Override public int getInputBufferLength() { return input.length - position; }
+		@Override public int getOutputBufferLength() { return Integer.MAX_VALUE; }
+
+		@Override
+		public void produceInput(float[] array, int offset, int length) {
+			System.arraycopy(input, position, array, offset, length);
+			position += length;
+		}
+
+		@Override
+		public void consumeOutput(float[] array, int offset, int length) {
+			int required = Math.addExact(generated, length);
+			if (workspace.length < required)
+				workspace = java.util.Arrays.copyOf(workspace, Math.max(required, workspace.length * 2));
+			System.arraycopy(array, offset, workspace, generated, length);
+			generated = required;
+		}
 	}
-
 }

@@ -17,7 +17,7 @@ Haar wavelets, resampling/time-stretching, and synthesis.
 
 ## Module layout
 
-Multi-module **Gradle 7.2** build. `settings.gradle` includes three modules:
+Multi-module **Gradle 9.5.1** build. `settings.gradle` includes three modules:
 
 | Module     | Path         | Java | Depends on        | Purpose                                                        |
 |------------|--------------|------|-------------------|----------------------------------------------------------------|
@@ -42,7 +42,7 @@ Core DSP — `core/src/main/java/be/tarsos/dsp/`:
 - `wavelet/` — Haar wavelet transform, coder/decoder, file I/O (incl. `lift/`).
 - `writer/` — WAV file output (`WriterProcessor`, `WaveHeader`).
 - `util/` — pitch conversion, complex math, peak picking, `FFMPEGDownloader`.
-- `util/fft/` — `FFT` interface, `FloatFFT` (JTransforms), window functions.
+- `util/fft/` — `FFT` facade, `FloatFFT` (JTransforms), window functions.
 
 JVM module — `jvm/src/main/java/be/tarsos/dsp/`:
 
@@ -95,6 +95,6 @@ Generated under `{module}/build/` (gitignored):
   each receives an `AudioEvent` per buffer.
 - **FFmpeg** is auto-downloaded by `FFMPEGDownloader` and used via `PipeDecoder` to
   decode non-WAV audio. CI installs FFmpeg before building.
-- CI (`.github/workflows/gradle.yml`) runs `gradle build` on Ubuntu with Java 17 on
+- CI (`.github/workflows/gradle.yml`) runs `./gradlew build` on Ubuntu with Java 17, 21 and 24 on
   push to `master` and on pull requests.
 - Project documentation is `README.md` (Markdown).

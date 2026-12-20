@@ -36,7 +36,7 @@ public class MFCC implements AudioProcessor {
     protected float lowerFilterFreq; //lower limit of filter (or 64 Hz?)
     protected float upperFilterFreq; //upper limit of filter (or half of sampling freq.?)
     
-    float[] audioFloatBuffer;
+    private final float[] audioFloatBuffer, spectrum, filters, logs;
     //Er zijn evenveel mfccs als er frames zijn!?
     //Per frame zijn er dan CEPSTRA coeficienten
     private float[] mfcc;
@@ -52,7 +52,12 @@ public class MFCC implements AudioProcessor {
     }
 
     public MFCC(int samplesPerFrame, float sampleRate, int amountOfCepstrumCoef, int amountOfMelFilters, float lowerFilterFreq, float upperFilterFreq) {
-        this.samplesPerFrame = samplesPerFrame; 
+        this.samplesPerFrame = samplesPerFrame;
+        audioFloatBuffer = new float[samplesPerFrame];
+        spectrum = new float[samplesPerFrame];
+        filters = new float[amountOfMelFilters];
+        logs = new float[amountOfMelFilters];
+        mfcc = new float[amountOfCepstrumCoef];
         this.sampleRate = sampleRate;
         this.amountOfCepstrumCoef = amountOfCepstrumCoef;
         this.amountOfMelFilters = amountOfMelFilters;
@@ -65,17 +70,11 @@ public class MFCC implements AudioProcessor {
 
 	@Override
 	public boolean process(AudioEvent audioEvent) {
-		audioFloatBuffer = audioEvent.getFloatBuffer().clone();
-
-        // Magnitude Spectrum
-        float bin[] = magnitudeSpectrum(audioFloatBuffer);
-        // get Mel Filterbank
-        float fbank[] = melFilter(bin, centerFrequencies);
-        // Non-linear transformation
-        float f[] = nonLinearTransformation(fbank);
-        // Cepstral coefficients
-        mfcc = cepCoefficients(f);
-        
+        System.arraycopy(audioEvent.getFloatBuffer(), 0, audioFloatBuffer, 0, samplesPerFrame);
+        magnitudeSpectrum(audioFloatBuffer, spectrum);
+        melFilter(spectrum, centerFrequencies, filters);
+        nonLinearTransformation(filters, logs);
+        cepCoefficients(logs, mfcc);
 		return true;
 	}
 
@@ -91,8 +90,12 @@ public class MFCC implements AudioProcessor {
      * @param frame Input frame signal
      * @return Magnitude Spectrum array
      */
-    public float[] magnitudeSpectrum(float frame[]){
-        float magSpectrum[] = new float[frame.length];
+    public float[] magnitudeSpectrum(float[] frame) {
+        return magnitudeSpectrum(frame, new float[frame.length]);
+    }
+
+    private float[] magnitudeSpectrum(float[] frame, float[] magSpectrum) {
+
         
         // calculate FFT for current frame
         
@@ -140,8 +143,12 @@ public class MFCC implements AudioProcessor {
      * @param fbank Output of mel filtering
      * @return Natural log of the output of mel filtering
      */
-    public float[] nonLinearTransformation(float fbank[]){
-        float f[] = new float[fbank.length];
+    public float[] nonLinearTransformation(float[] fbank) {
+        return nonLinearTransformation(fbank, new float[fbank.length]);
+    }
+
+    private float[] nonLinearTransformation(float[] fbank, float[] f) {
+
         final float FLOOR = -50;
         
         for (int i = 0; i < fbank.length; i++){
@@ -162,7 +169,11 @@ public class MFCC implements AudioProcessor {
      * @return Output of mel filter.
      */
     public float[] melFilter(float bin[], int centerFrequencies[]) {
-        float temp[] = new float[amountOfMelFilters + 2];
+        return melFilter(bin, centerFrequencies, new float[amountOfMelFilters]);
+    }
+
+    private float[] melFilter(float bin[], int centerFrequencies[], float[] fbank) {
+
 
         for (int k = 1; k <= amountOfMelFilters; k++) {
             float num1 = 0, num2 = 0;
@@ -180,13 +191,7 @@ public class MFCC implements AudioProcessor {
                 num2 += bin[i] * (1 - ((i - centerFrequencies[k]) / den));
             }
 
-            temp[k] = num1 + num2;
-        }
-
-        float fbank[] = new float[amountOfMelFilters];
-        
-        for (int i = 0; i < amountOfMelFilters; i++) {
-            fbank[i] = temp[i + 1];
+            fbank[k-1] = num1 + num2;
         }
 
         return fbank;
@@ -200,10 +205,15 @@ public class MFCC implements AudioProcessor {
      * @param f Output of the Non-linear Transformation method
      * @return Cepstral Coefficients
      */
-    public float[] cepCoefficients(float f[]){
-        float cepc[] = new float[amountOfCepstrumCoef];
+    public float[] cepCoefficients(float[] f) {
+        return cepCoefficients(f, new float[amountOfCepstrumCoef]);
+    }
+
+    private float[] cepCoefficients(float[] f, float[] cepc) {
+
         
         for (int i = 0; i < cepc.length; i++){
+            cepc[i] = 0;
             for (int j = 0; j < f.length; j++){
                 cepc[i] += f[j] * Math.cos(Math.PI * i / f.length * (j + 0.5));
             }
@@ -211,23 +221,6 @@ public class MFCC implements AudioProcessor {
         
         return cepc;
     }
-    
-//    /**
-//     * calculates center frequency<br>
-//     * calls: none<br>
-//     * called by: featureExtraction
-//     * @param i Index of mel filters
-//     * @return Center Frequency
-//     */
-//    private static float centerFreq(int i,float samplingRate){
-//        double mel[] = new double[2];
-//        mel[0] = freqToMel(lowerFilterFreq);
-//        mel[1] = freqToMel(samplingRate / 2);
-//        
-//        // take inverse mel of:
-//        double temp = mel[0] + ((mel[1] - mel[0]) / (amountOfMelFilters + 1)) * i;
-//        return inverseMel(temp);
-//    }
     
     /**
      * convert frequency to mel-frequency<br>

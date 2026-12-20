@@ -36,9 +36,10 @@ public class WriterProcessor implements AudioProcessor {
     @Override
     public boolean process(AudioEvent audioEvent) {
         try {
-            audioLen+=audioEvent.getByteBuffer().length;
-            //write audio to the output
-            output.write(audioEvent.getByteBuffer());
+            byte[] bytes = audioEvent.getByteBuffer();
+            int offset = audioEvent.getOverlap() * audioFormat.getFrameSize();
+            output.write(bytes, offset, bytes.length - offset);
+            audioLen += bytes.length - offset;
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -50,7 +51,7 @@ public class WriterProcessor implements AudioProcessor {
         //write header and data to the result output
         WaveHeader waveHeader=new WaveHeader(WaveHeader.FORMAT_PCM,
                 (short)audioFormat.getChannels(),
-                (int)audioFormat.getSampleRate(),(short)16,audioLen);//16 is for pcm, Read WaveHeader class for more details
+                (int)audioFormat.getSampleRate(),(short) audioFormat.getSampleSizeInBits(), audioLen);
         ByteArrayOutputStream header=new ByteArrayOutputStream();
         try {
             waveHeader.write(header);

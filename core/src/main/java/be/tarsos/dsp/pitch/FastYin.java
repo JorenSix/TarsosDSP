@@ -52,6 +52,7 @@ import be.tarsos.dsp.util.fft.FloatFFT;
  * @author Paul Brossier
  */
 public final class FastYin implements PitchDetector {
+	private final float[] powerTerms;
 	/**
 	 * The default YIN threshold value. Should be around 0.10~0.15. See YIN
 	 * paper for more information.
@@ -140,6 +141,7 @@ public final class FastYin implements PitchDetector {
 		this.sampleRate = audioSampleRate;
 		this.threshold = yinThreshold;
 		yinBuffer = new float[bufferSize / 2];
+		powerTerms = new float[yinBuffer.length];
 		//Initializations for FFT difference step
 		audioBufferFFT = new float[2*bufferSize];
 		kernel = new float[2*bufferSize];
@@ -197,7 +199,7 @@ public final class FastYin implements PitchDetector {
 	private void difference(final float[] audioBuffer) {
 		// POWER TERM CALCULATION
 		// ... for the power terms in equation (7) in the Yin paper
-		float[] powerTerms = new float[yinBuffer.length];
+		powerTerms[0] = 0;
 		for (int j = 0; j < yinBuffer.length; ++j) {
 			powerTerms[0] += audioBuffer[j] * audioBuffer[j];
 		}

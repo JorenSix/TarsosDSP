@@ -38,13 +38,12 @@ public class UniversalAudioInputStream implements TarsosDSPAudioInputStream {
 
 	@Override
 	public long skip(long bytesToSkip) throws IOException {
-		//the skip probably
-		int bytesSkipped = 0;
-		for(int i = 0 ; i < bytesToSkip ; i++){
-			int theByte = underlyingStream.read();
-			if(theByte!=-1){
-				bytesSkipped++;
-			}
+		long bytesSkipped = 0;
+		while (bytesSkipped < bytesToSkip) {
+			long n = underlyingStream.skip(bytesToSkip - bytesSkipped);
+			if (n > 0) bytesSkipped += n;
+			else if (underlyingStream.read() == -1) break;
+			else bytesSkipped++;
 		}
 		return bytesSkipped;
 	}

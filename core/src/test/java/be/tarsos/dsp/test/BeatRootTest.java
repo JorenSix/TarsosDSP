@@ -26,6 +26,8 @@ package be.tarsos.dsp.test;
 import java.io.File;
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.sound.sampled.UnsupportedAudioFileException;
 
@@ -41,6 +43,7 @@ import be.tarsos.dsp.onsets.OnsetHandler;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class BeatRootTest {
 	@Test
@@ -48,7 +51,7 @@ public class BeatRootTest {
 		File audioFile = TestUtilities.onsetsAudioFile();
 		String contents = TestUtilities.readFileFromJar("NR45_expected_onsets.txt");
 		String[] onsetStrings = contents.split("\n");
-		final double[] expectedOnsets = new double[onsetStrings.length*3];
+		final double[] expectedOnsets = new double[onsetStrings.length];
 		int i = 0;
 		for(String onset : onsetStrings){
 			expectedOnsets[i] = Double.parseDouble(onset);
@@ -58,19 +61,16 @@ public class BeatRootTest {
 		AudioDispatcher d = AudioDispatcherFactory.fromFile(audioFile, 2048, 2048-441);
 		d.setZeroPadFirstBuffer(true);
 		ComplexOnsetDetector b = new ComplexOnsetDetector(2048);
-		b.setHandler(new OnsetHandler(){
-			int i = 0;
-			@Override
-			public void handleOnset(double actualTime, double salience) {
-				double expectedTime = expectedOnsets[i];
-				assertEquals(expectedTime,actualTime,0.0001,"Onset time should be the expected value!");
-				i++;
-			}
-		});		
+		List<Double> times = new ArrayList<>();
+		b.setHandler((time, salience) -> times.add(time));
 		d.addAudioProcessor(b);
 		d.run();
+		assertEquals(expectedOnsets.length, times.size(), "Onset count");
+		for (int index = 0; index < times.size(); index++) {
+			assertEquals(expectedOnsets[index], times.get(index), 0.0001, "Onset " + index);
+		}
 	}
-	
+
 	@Test
 	public void testExpectedBeats() throws UnsupportedAudioFileException, IOException{
 		File audioFile = TestUtilities.onsetsAudioFile();
@@ -82,7 +82,6 @@ public class BeatRootTest {
 			expectedBeats[i] = Double.parseDouble(beat);
 			i++;
 		}
-		i = 0;
 	
 		/** beat data encoded as a list of Events */
 		final EventList onsetList = new EventList();
@@ -106,25 +105,14 @@ public class BeatRootTest {
 		agents = Induction.beatInduction(onsetList);
 		agents.beatTrack(onsetList, -1);
 		Agent best = agents.bestAgent();
-		if (best != null) {
-			best.fillBeats(-1.0);
-			EventList beats = best.events;
-			Iterator<Event> eventIterator = beats.iterator();
-			while(eventIterator.hasNext()){
-				Event beat = eventIterator.next();
-				double expectedTime = expectedBeats[i];
-				double actualTime = beat.keyDown;
-
-				assertEquals(expectedTime,actualTime,0.00001,"Beat time should be the expected value!");
-				i++;
-			}
-			
-		} else {
-			System.err.println("No best agent");
+		assertNotNull(best, "Expected a beat tracking agent");
+		best.fillBeats(-1.0);
+		assertEquals(expectedBeats.length, best.events.size(), "Beat count");
+		Iterator<Event> beats = best.events.iterator();
+		for (double expected : expectedBeats) {
+			assertEquals(expected, beats.next().keyDown, 0.00001, "Beat time");
 		}
-		
 	}
-
 
 	/** Creates a new Event object representing an onset or beat.
 	 *  @param time The time of the beat in seconds

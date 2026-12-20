@@ -27,16 +27,15 @@ public class DetermineDurationProcessor implements AudioProcessor {
 	
 	long durationInSamples;
 	float sampleRate;
-	AudioEvent lastEvent;
-
 	@Override
 	public boolean process(AudioEvent audioEvent) {
-		lastEvent = audioEvent;
+		sampleRate = audioEvent.getSampleRate();
+		durationInSamples = audioEvent.endFrame();
 		return true;
 	}
 	
 	public double getDurationInSeconds(){
-		return durationInSamples/sampleRate;
+		return sampleRate == 0 ? 0 : durationInSamples / (double) sampleRate;
 	}
 	
 	public double getDurationInSamples(){
@@ -44,8 +43,5 @@ public class DetermineDurationProcessor implements AudioProcessor {
 	}
 
 	@Override
-	public void processingFinished() {
-		sampleRate = lastEvent.getSampleRate();
-		durationInSamples = lastEvent.getSamplesProcessed() + lastEvent.getFloatBuffer().length;
-	}
+	public void processingFinished() {}
 }

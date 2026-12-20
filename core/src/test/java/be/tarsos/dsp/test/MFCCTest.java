@@ -23,46 +23,39 @@
 
 package be.tarsos.dsp.test;
 
-import javax.sound.sampled.UnsupportedAudioFileException;
-
-
-import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.AudioEvent;
-import be.tarsos.dsp.AudioProcessor;
-import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
+import be.tarsos.dsp.io.TarsosDSPAudioFormat;
 import be.tarsos.dsp.mfcc.MFCC;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class MFCCTest {
-	
-//	private static int counter = 0;
-	
-	@Test
-	public void MFCCForSineTest() throws UnsupportedAudioFileException{
-		int sampleRate = 44100;
-		int bufferSize = 1024;
-		int bufferOverlap = 128;
-		final float[] floatBuffer = TestUtilities.audioBufferSine();
-		final AudioDispatcher dispatcher = AudioDispatcherFactory.fromFloatArray(floatBuffer, sampleRate, bufferSize, bufferOverlap);
-		final MFCC mfcc = new MFCC(bufferSize, sampleRate, 40, 50, 300, 3000);
-		dispatcher.addAudioProcessor(mfcc);
-		dispatcher.addAudioProcessor(new AudioProcessor() {
-			
-			@Override
-			public void processingFinished() {
-			}
-			
-			@Override
-			public boolean process(AudioEvent audioEvent) {
-				return true;
-			}
-		});
-		dispatcher.run();
+    @Test
+    public void coefficientsForSineAndSilence() {
+        MFCC mfcc = new MFCC(1024, 44100, 40, 50, 300, 3000);
+        AudioEvent event = new AudioEvent(new TarsosDSPAudioFormat(44100, 16, 1, true, false));
+        float[] sine = TestUtilities.audioBufferSine(44100, 440, 1024, 0.5);
+        float[] original = sine.clone();
+        event.setFloatBuffer(sine);
+        mfcc.process(event);
+        assertArrayEquals(original, sine);
+        float[] coefficients = mfcc.getMFCC();
+        assertEquals(40, coefficients.length);
+        for (float coefficient : coefficients) assertTrue(Float.isFinite(coefficient));
 
-		//check if we are able to get here.
-		assertTrue(true);
-	}
+        // Doubling the amplitude adds log(2) to each of the 50 log energies.
+        for (int i = 0; i < sine.length; i++) sine[i] *= 2;
+        mfcc.process(event);
+        float[] louder = mfcc.getMFCC();
+        assertEquals(50 * Math.log(2), louder[0] - coefficients[0], 1e-4);
+        for (int i = 1; i < louder.length; i++) assertEquals(coefficients[i], louder[i], 1e-4f);
 
+        // All 50 filters reach the -50 log floor on silence.
+        event.clearFloatBuffer();
+        mfcc.process(event);
+        float[] expected = new float[40];
+        expected[0] = -2500;
+        assertArrayEquals(expected, mfcc.getMFCC(), 1e-4f);
+    }
 }

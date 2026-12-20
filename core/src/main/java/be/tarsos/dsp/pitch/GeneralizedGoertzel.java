@@ -39,6 +39,8 @@ public class GeneralizedGoertzel implements AudioProcessor{
 	private final Complex[] calculatedComplex;
 
 	private final FrequenciesDetectedHandler handler;
+	private final WindowFunction window = new HammingWindow();
+	private float[] workspace;
 
 
 	/**
@@ -51,6 +53,7 @@ public class GeneralizedGoertzel implements AudioProcessor{
 	public GeneralizedGoertzel(final float audioSampleRate, final int bufferSize,
 			double[] frequencies, FrequenciesDetectedHandler handler){
 		frequenciesToDetect = frequencies;
+		workspace = new float[bufferSize];
 		
 		indvec = new double[frequenciesToDetect.length];
 		for (int j = 0; j < frequenciesToDetect.length; j++) {
@@ -77,9 +80,10 @@ public class GeneralizedGoertzel implements AudioProcessor{
 	@Override
 	public boolean process(AudioEvent audioEvent) {
 		
-		float[] x = audioEvent.getFloatBuffer();
-		WindowFunction f  = new HammingWindow();
-		f.apply(x);
+		if (workspace.length != audioEvent.getBufferSize()) workspace = new float[audioEvent.getBufferSize()];
+		float[] x = workspace;
+		System.arraycopy(audioEvent.getFloatBuffer(), 0, x, 0, x.length);
+		window.apply(x);
 		for (int j = 0; j < frequenciesToDetect.length; j++) {
 			double pik_term = 2 * Math.PI * indvec[j]/(float) audioEvent.getBufferSize(); 
 			double cos_pik_term2 = Math.cos(pik_term) * 2;

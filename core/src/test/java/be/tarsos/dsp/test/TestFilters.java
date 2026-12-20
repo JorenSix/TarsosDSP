@@ -31,7 +31,6 @@ import java.io.IOException;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
 import be.tarsos.dsp.AudioDispatcher;
@@ -42,10 +41,12 @@ import be.tarsos.dsp.filters.HighPass;
 import be.tarsos.dsp.filters.LowPassFS;
 import be.tarsos.dsp.io.TarsosDSPAudioFloatConverter;
 import be.tarsos.dsp.io.TarsosDSPAudioFormat;
-import be.tarsos.dsp.io.jvm.AudioPlayer;
 import be.tarsos.dsp.io.jvm.JVMAudioInputStream;
 import be.tarsos.dsp.io.jvm.WaveformWriter;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -87,7 +88,7 @@ public class TestFilters {
 	}
 
 	@Test
-	public void testFilterOnFile() throws UnsupportedAudioFileException, IOException {
+	public void testFilterOnFile(@TempDir File directory) throws UnsupportedAudioFileException, IOException {
 		File testFile = TestUtilities.fluteFile();
 		AudioFormat format = AudioSystem.getAudioFileFormat(testFile).getFormat();
 		int stepSize = 2048;//samples
@@ -100,11 +101,19 @@ public class TestFilters {
 		AudioDispatcher dispatcher = new AudioDispatcher(jvmAudioInputStream,stepSize,overlap);
 		dispatcher.addAudioProcessor(new HighPass(startFrequency, sampleRate));
 		dispatcher.addAudioProcessor(new LowPassFS(stopFrequency, sampleRate));
-		dispatcher.addAudioProcessor(new WaveformWriter(format, "filtered.wav"));
+		File output = new File(directory, "filtered.wav");
+		dispatcher.setZeroPadLastBuffer(false);
+		dispatcher.addAudioProcessor(new WaveformWriter(format, output.getPath()));
 		dispatcher.run();
 
-		File f = new File("filtered.wav");
-		f.delete();
+		try (AudioInputStream filtered = AudioSystem.getAudioInputStream(output)) {
+			assertEquals(inputStream.getFrameLength(), filtered.getFrameLength());
+			assertEquals(sampleRate, filtered.getFormat().getSampleRate());
+			byte[] pcm = filtered.readAllBytes();
+			float[] samples = new float[pcm.length / format.getFrameSize()];
+			TarsosDSPAudioFloatConverter.getConverter(jvmAudioInputStream.getFormat()).toFloatArray(pcm, samples);
+			assertTrue(AudioEvent.calculateRMS(samples) > 0, "Passband should retain the flute");
+		}
 	}
 
 }

@@ -3,7 +3,6 @@ package be.tarsos.dsp.util;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
@@ -24,7 +23,7 @@ import java.util.logging.Logger;
  */
 public class FFMPEGDownloader {
 	
-	private static String url = "https://0110.be/releases/TarsosDSP/TarsosDSP-static-ffmpeg/";
+	private static final String BASE_URL = "https://0110.be/releases/TarsosDSP/TarsosDSP-static-ffmpeg/";
 	
 	private final String ffmpegBinary;
 	
@@ -35,7 +34,7 @@ public class FFMPEGDownloader {
 	 */
 	public FFMPEGDownloader(){
 		String filename = operatingSystemName() + "_" + processorArchitecture() + "_ffmpeg" + suffix();
-		url = url + filename;
+		String url = BASE_URL + filename;
 	
 		String tempDirectory = System.getProperty("java.io.tmpdir");
 		String saveTo = new File(tempDirectory,filename).getAbsolutePath();
@@ -45,7 +44,7 @@ public class FFMPEGDownloader {
 			ffmpegBinary = saveTo;
 		}else{
 			LOG.info("Started downloading an ffmpeg static binary from  " + url + " to " + saveTo );
-			downloadExecutable(saveTo);
+			downloadExecutable(url, saveTo);
 			
 			if(new File(saveTo).exists() && new File(saveTo).length() > 1000){
 				LOG.info("Downloaded an ffmpeg static binary. Stored at: " + saveTo);
@@ -71,21 +70,15 @@ public class FFMPEGDownloader {
 		return null;
 	} 
 	
-	private void downloadExecutable(String saveTo){
-		try{
-			URL website = new URL(url);
-			ReadableByteChannel rbc = Channels.newChannel(website.openStream());
-			FileOutputStream fos = new FileOutputStream(saveTo);
-			fos.getChannel().transferFrom(rbc, 0, Long.MAX_VALUE);
-			fos.close();
-		}catch(MalformedURLException e){
-			e.printStackTrace();
+	private void downloadExecutable(String url, String saveTo){
+		try (ReadableByteChannel input = Channels.newChannel(new URL(url).openStream());
+		     FileOutputStream output = new FileOutputStream(saveTo)) {
+			output.getChannel().transferFrom(input, 0, Long.MAX_VALUE);
 		} catch (IOException e) {
-			
-			e.printStackTrace();
+			LOG.log(java.util.logging.Level.WARNING, "Could not download FFmpeg", e);
 		}
 	}
-	
+
 	private String operatingSystemName(){
 		String name;
 		String operatingSystem = System.getProperty("os.name").toLowerCase();
