@@ -51,7 +51,7 @@ public class MicrophoneInputPanel extends JPanel {
 	
 	public MicrophoneInputPanel(){
 		super(new BorderLayout());
-		this.setBorder(new TitledBorder("1. Choose a microphone input"));
+		this.setBorder(new TitledBorder("1. Microphone input"));
 		JPanel buttonPanel = new JPanel(new GridLayout(0,1));
 		ButtonGroup group = new ButtonGroup();
 		for(Mixer.Info info : Shared.getMixerInfo(false, true)){
@@ -62,9 +62,10 @@ public class MicrophoneInputPanel extends JPanel {
 			button.setActionCommand(info.toString());
 			button.addActionListener(setInput);
 		}
-		this.add(new JScrollPane(buttonPanel,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,JScrollPane.HORIZONTAL_SCROLLBAR_NEVER),BorderLayout.CENTER);
-		this.setMaximumSize(new Dimension(300,150));
-		this.setPreferredSize(new Dimension(300,150));
+		if (group.getButtonCount() == 0) buttonPanel.add(new javax.swing.JLabel("No microphone inputs found."));
+		this.add(new JScrollPane(buttonPanel,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED),BorderLayout.CENTER);
+		this.setMaximumSize(new Dimension(300,120));
+		this.setPreferredSize(new Dimension(300,120));
 	}
 	
 	private ActionListener setInput = new ActionListener(){

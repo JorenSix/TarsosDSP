@@ -112,7 +112,7 @@ public class FeatureExtractor {
 		System.err.println("\tTarsosDSP feature extractor");
 		SharedCommandLineUtilities.printLine();
 		System.err.println("Synopsis:");
-		System.err.println("\tjava -jar examples.jar feature_extractor SUB_COMMAND [options...]");
+		System.err.println("\tjava -jar examples-all.jar feature_extractor SUB_COMMAND [options...]");
 		SharedCommandLineUtilities.printLine();
 		System.err.println("Description:");
 		System.err.println("\t Extracts features from an audio file, SUB_COMMAND needs\n\tto be one of the following:");
@@ -127,7 +127,7 @@ public class FeatureExtractor {
 		System.err.println("\tTarsosDSP " + appToExecute.name() + " feature extractor");
 		SharedCommandLineUtilities.printLine();
 		System.err.println("Synopsis:");
-		System.err.println("\tjava -jar FeatureExtractor.jar " + appToExecute.name() + " " + appToExecute.synopsis());
+		System.err.println("\tjava -jar examples-all.jar feature_extractor " + appToExecute.name() + " " + appToExecute.synopsis());
 		SharedCommandLineUtilities.printLine();
 		System.err.println("Description:");
 		System.err.println(appToExecute.description());

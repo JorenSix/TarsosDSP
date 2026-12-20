@@ -59,8 +59,7 @@ public class HaarWaveletAudioCompression extends JFrame{
 	public HaarWaveletAudioCompression(final String source){
 		this.setLayout(new BorderLayout());
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-		this.setLocationRelativeTo(null);
-		this.setTitle("HaarWavelet Wavelet Audio Compression Example");
+		this.setTitle("Audio compression");
 
 		this.addWindowListener(new java.awt.event.WindowAdapter() {
 			@Override
@@ -171,7 +170,7 @@ public class HaarWaveletAudioCompression extends JFrame{
 		label.setToolTipText("Bit depth in bits.");
 		compressionPanel.add(label,BorderLayout.NORTH);
 		compressionPanel.add(bitDepthcompressionSlider,BorderLayout.CENTER);
-		compressionPanel.setBorder(new TitledBorder("Bith depth control"));
+		compressionPanel.setBorder(new TitledBorder("Bit depth"));
 		return compressionPanel;
 	}
 	
@@ -184,22 +183,7 @@ public class HaarWaveletAudioCompression extends JFrame{
 			source =  "https://22653.live.streamtheworld.com/RADIO1_128.mp3";
 		}
 
-		Runnable r = new Runnable() {
-			@Override
-			public void run() {
-				try {
-					UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-				} catch (Exception e) {
-					//ignore failure to set default look & feel;
-				}
-				JFrame frame = new HaarWaveletAudioCompression(source);
-				frame.pack();
-				frame.setSize(450,250);
-				frame.setVisible(true);
-				frame.setDefaultCloseOperation(EXIT_ON_CLOSE);
-			}
-		};
-		new Thread(r).start();
+		DemoStyle.open(() -> new HaarWaveletAudioCompression(source), 480, 340);
 	}
 
 
@@ -207,12 +191,12 @@ public class HaarWaveletAudioCompression extends JFrame{
 
 		@Override
 		public String name() {
-			return "Audio Compression";
+			return "Audio compression";
 		}
 
 		@Override
 		public String description(){
-			return "Use a Haar wavelet or bit depth audio compressor on audio streamed over http";
+			return "Adjust wavelet compression and bit depth on live radio.";
 		}
 
 		@Override

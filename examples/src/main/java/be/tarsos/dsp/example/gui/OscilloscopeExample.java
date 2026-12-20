@@ -66,7 +66,7 @@ public class OscilloscopeExample extends JFrame implements OscilloscopeEventHand
 	public OscilloscopeExample() {
 		this.setLayout(new BorderLayout());
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-		this.setTitle("Osciloscope Example");
+		this.setTitle("Oscilloscope");
 		this.addWindowListener( new WindowAdapter() {
 			@Override
 			public void windowClosing(WindowEvent we) {
@@ -115,9 +115,9 @@ public class OscilloscopeExample extends JFrame implements OscilloscopeEventHand
 		
 		public void paintComponent(Graphics g) {
 	        super.paintComponent(g); //paint background
-	        g.setColor(Color.BLACK);
+	        g.setColor(DemoStyle.INK);
 			g.fillRect(0, 0,getWidth(), getHeight());
-			g.setColor(Color.WHITE);
+			g.setColor(DemoStyle.PAPER);
 			if(data != null){
 				float width = getWidth();
 				float height = getHeight();
@@ -174,16 +174,7 @@ public class OscilloscopeExample extends JFrame implements OscilloscopeEventHand
 
 	public static void main(String... strings) throws InterruptedException,
 			InvocationTargetException {
-		Runnable r = (new Runnable() {
-			@Override
-			public void run() {
-				JFrame frame = new OscilloscopeExample();
-				frame.pack();
-				frame.setSize(640,480);
-				frame.setVisible(true);
-			}
-		});
-		new Thread(r).start();
+		DemoStyle.open(OscilloscopeExample::new, 640, 480);
 	}
 
 	@Override
@@ -201,7 +192,7 @@ public class OscilloscopeExample extends JFrame implements OscilloscopeEventHand
 
 		@Override
 		public String description(){
-			return "Oscilloscope visualization using Java 2D";
+			return "Watch the waveform from your microphone.";
 		}
 
 		@Override

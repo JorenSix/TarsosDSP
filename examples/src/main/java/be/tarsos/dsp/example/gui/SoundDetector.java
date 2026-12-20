@@ -80,7 +80,12 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 	public SoundDetector() {
 		this.setLayout(new BorderLayout());
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-		this.setTitle("Sound Detector");
+		this.setTitle("Sound detector");
+		addWindowListener(new java.awt.event.WindowAdapter() {
+			@Override public void windowClosed(java.awt.event.WindowEvent e) {
+				if (dispatcher != null) dispatcher.stop();
+			}
+		});
 		this.threshold = SilenceDetector.DEFAULT_SILENCE_THRESHOLD;
 		
 		JPanel inputPanel = new MicrophoneInputPanel();
@@ -104,7 +109,7 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 				
 		JSlider thresholdSlider = initialzeThresholdSlider();		
 		JPanel params = new JPanel(new BorderLayout());
-		params.setBorder(new TitledBorder("2. Set the algorithm parameters"));
+		params.setBorder(new TitledBorder("2. Detection threshold"));
 		
 		JLabel label = new JLabel("Threshold");
 		label.setToolTipText("Energy level when sound is counted (dB SPL).");
@@ -126,7 +131,7 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 		
 	
 		graphPanel = new GaphPanel(threshold);
-		graphPanel.setSize(80,100);
+		graphPanel.setPreferredSize(new Dimension(80, 140));
 		add(graphPanel,BorderLayout.CENTER);
 	}
 	
@@ -169,7 +174,7 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 		
 		public void paintComponent(Graphics g) {
 	        super.paintComponent(g); //paint background
-	        g.setColor(Color.BLACK);
+	        g.setColor(DemoStyle.INK);
 			g.fillRect(0, 0,getWidth(), getHeight());
 			
 			if(System.currentTimeMillis()/15000 > currentModulo){
@@ -226,7 +231,7 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 				JSlider source = (JSlider) e.getSource();
 				threshold = source.getValue();
 				graphPanel.setThresholdLevel(threshold);
-			    if (!source.getValueIsAdjusting()) {			        
+			    if (currentMixer != null && !source.getValueIsAdjusting()) {
 			        try {
 						setNewMixer(currentMixer);
 					} catch (LineUnavailableException e1) {
@@ -283,31 +288,24 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 
 	public static void main(String... strings) throws InterruptedException,
 			InvocationTargetException {
-		Runnable r = (new Runnable() {
-			@Override
-			public void run() {
-				JFrame frame = new SoundDetector();
-				frame.pack();
-				frame.setSize(640,480);
-				frame.setVisible(true);
-			}
-		});
-		new Thread(r).start();
+		DemoStyle.open(SoundDetector::new, 640, 605);
 	}
 
 	@Override
 	public boolean process(AudioEvent audioEvent) {
-		handleSound();
+		double level = silenceDetector.currentSPL();
+		long time = System.currentTimeMillis();
+		javax.swing.SwingUtilities.invokeLater(() -> handleSound(level, time));
 		return true;
 	}
 
-	private void handleSound(){
-		if(silenceDetector.currentSPL() > threshold){
-			textArea.append("Sound detected at:" + System.currentTimeMillis() + ", " + (int)(silenceDetector.currentSPL()) + "dB SPL\n");
-			textArea.setCaretPosition(textArea.getDocument().getLength());
+	private void handleSound(double level, long time) {
+		if (level > threshold) {
+			DemoStyle.append(textArea, "Sound detected at " + time + ", " + (int) level + " dB SPL\n");
 		}
-		graphPanel.addDataPoint(silenceDetector.currentSPL(), System.currentTimeMillis());		
+		graphPanel.addDataPoint(level, time);
 	}
+
 	@Override
 	public void processingFinished() {		
 		
@@ -322,7 +320,7 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 
 		@Override
 		public String description(){
-			return "Shows how to react on loud events";
+			return "Track input levels and mark sounds above a threshold.";
 		}
 
 		@Override

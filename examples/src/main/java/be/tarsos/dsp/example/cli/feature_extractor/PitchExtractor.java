@@ -20,7 +20,7 @@ class PitchExtractor implements FeatureExtractorApp, PitchDetectionHandler {
 
     @Override
     public String description() {
-        String descr = "\tCalculates pitch in Hz for each block of 2048 samples. \n\tThe output is a semicolon separated list of a timestamp, frequency in hertz and \n\ta probability which describes how pitched the sound is at the given time. ";
+        String descr = "\tCalculates pitch in Hz for each block of 1024 samples at 16 kHz. \n\tThe output is a comma-separated list of a timestamp, frequency in hertz and \n\ta probability which describes how pitched the sound is at the given time. ";
         descr += "\n\n\tinput.wav\t\ta readable wav file.";
         descr += "\n\t--detector DETECTOR\tdefaults to FFT_YIN or one of these:\n\t\t\t\t";
         for (PitchProcessor.PitchEstimationAlgorithm algo : PitchProcessor.PitchEstimationAlgorithm.values()) {
@@ -38,15 +38,14 @@ class PitchExtractor implements FeatureExtractorApp, PitchDetectionHandler {
     @Override
     public boolean run(String... args) throws UnsupportedAudioFileException, IOException {
         PitchProcessor.PitchEstimationAlgorithm algo = PitchProcessor.PitchEstimationAlgorithm.FFT_YIN;
+        if (args.length != 2 && args.length != 4) return false;
         String inputFile = args[1];
 
-        if (args.length == 1 || args.length == 3) {
-            return false;
-        } else if (args.length == 4 && !args[1].equalsIgnoreCase("--detector")) {
+        if (args.length == 4 && !args[1].equalsIgnoreCase("--detector")) {
             return false;
         } else if (args.length == 4 && args[1].equalsIgnoreCase("--detector")) {
             try {
-                algo = PitchProcessor.PitchEstimationAlgorithm.valueOf(args[2].toUpperCase());
+                algo = PitchProcessor.PitchEstimationAlgorithm.valueOf(args[2].toUpperCase(java.util.Locale.ROOT));
                 inputFile = args[3];
             } catch (IllegalArgumentException e) {
                 //if enum value string is not recognized

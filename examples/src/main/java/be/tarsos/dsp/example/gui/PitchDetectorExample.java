@@ -44,7 +44,6 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.UIManager;
 
 import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.AudioEvent;
@@ -76,6 +75,7 @@ public class PitchDetectorExample extends JFrame implements PitchDetectionHandle
 			String name = e.getActionCommand();
 			PitchEstimationAlgorithm newAlgo = PitchEstimationAlgorithm.valueOf(name);
 			algo = newAlgo;
+			if (currentMixer == null) return;
 			try {
 				setNewMixer(currentMixer);
 			} catch (LineUnavailableException e1) {
@@ -86,9 +86,9 @@ public class PitchDetectorExample extends JFrame implements PitchDetectionHandle
 	}};
 
 	public PitchDetectorExample() {
-		this.setLayout(new GridLayout(0, 1));
+		this.setLayout(new GridLayout(0, 1, 0, 10));
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-		this.setTitle("Pitch Detector");
+		this.setTitle("Pitch detector");
 		this.addWindowListener( new WindowAdapter() {
 			@Override
 			public void windowClosing(WindowEvent we) {
@@ -120,6 +120,7 @@ public class PitchDetectorExample extends JFrame implements PitchDetectionHandle
 		
 		JPanel pitchDetectionPanel = new PitchDetectionPanel(algoChangeListener);
 		
+		pitchDetectionPanel.setLayout(new GridLayout(0, 2));
 		add(pitchDetectionPanel);
 	
 		
@@ -168,20 +169,7 @@ public class PitchDetectorExample extends JFrame implements PitchDetectionHandle
 
 	public static void main(String... strings) throws InterruptedException,
 			InvocationTargetException {
-		Runnable r = (new Runnable() {
-			@Override
-			public void run() {
-				try {
-					UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-				} catch (Exception e) {
-					//ignore failure to set default look en feel;
-				}
-				JFrame frame = new PitchDetectorExample();
-				frame.pack();
-				frame.setVisible(true);
-			}
-		});
-		new Thread(r).start();
+		DemoStyle.open(PitchDetectorExample::new, 620, 570);
 	}
 
 
@@ -193,8 +181,7 @@ public class PitchDetectorExample extends JFrame implements PitchDetectionHandle
 			float probability = pitchDetectionResult.getProbability();
 			double rms = audioEvent.getRMS() * 100;
 			String message = String.format("Pitch detected at %.2fs: %.2fHz ( %.2f probability, RMS: %.5f )\n", timeStamp,pitch,probability,rms);
-			textArea.append(message);
-			textArea.setCaretPosition(textArea.getDocument().getLength());
+			javax.swing.SwingUtilities.invokeLater(() -> DemoStyle.append(textArea, message));
 		}
 	}
 
@@ -207,7 +194,7 @@ public class PitchDetectorExample extends JFrame implements PitchDetectionHandle
 
 		@Override
 		public String description(){
-			return "Extract pitch from microphone audio";
+			return "Compare pitch algorithms on microphone input.";
 		}
 
 		@Override

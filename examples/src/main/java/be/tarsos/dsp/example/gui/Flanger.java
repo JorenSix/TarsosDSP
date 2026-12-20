@@ -48,7 +48,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
-import javax.swing.UIManager;
 import javax.swing.border.TitledBorder;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -92,7 +91,7 @@ public class Flanger extends JFrame {
                   }
               }
           } );
-		this.setTitle("Flanger Effect Example");
+		this.setTitle("Flanger effect");
 		
 		JPanel inputPanel = buildInputPanel();		
 		
@@ -141,20 +140,20 @@ public class Flanger extends JFrame {
 		
 		
 		JPanel params = new JPanel(new GridLayout(0,1));
-		params.setBorder(new TitledBorder("2. Set the algorithm parameters"));
+		params.setBorder(new TitledBorder("2. Effect settings"));
 		
-		JLabel label = new JLabel("Impact (%)");
+		JLabel label = DemoStyle.readout("Impact", impact, "%", 1);
 		label.setToolTipText("The impact factor in % (100 is no change).");
 		params.add(label);
 		params.add(impact);
 		
-		label = new JLabel("Flanger length (in ms)");
-		label.setToolTipText("The flanger buffer lengt in ms.");
+		label = DemoStyle.readout("Flanger length", flangerLengthSlider, " ms", 1);
+		label.setToolTipText("The flanger buffer length in ms.");
 		params.add(label);
 		params.add(flangerLengthSlider);	
 		
-		label = new JLabel("Flanger LFO Frequency (in Hz x 10)");
-		label.setToolTipText("The flanger LFO Frequency lengt in dHz.");
+		label = DemoStyle.readout("LFO frequency", lfoFrequency, " Hz", 10);
+		label.setToolTipText("Modulation frequency in Hz.");
 		params.add(label);
 		params.add(lfoFrequency);
 		
@@ -173,11 +172,11 @@ public class Flanger extends JFrame {
 		});
 		
 		JPanel gainPanel = new JPanel(new BorderLayout());
-		label = new JLabel("Gain (in %)");
+		label = DemoStyle.readout("Gain", gainSlider, "%", 1);
 		label.setToolTipText("Volume in % (100 is no change).");
 		gainPanel.add(label,BorderLayout.NORTH);
 		gainPanel.add(gainSlider,BorderLayout.CENTER);
-		gainPanel.setBorder(new TitledBorder("3. Optionally change the input volume"));
+		gainPanel.setBorder(new TitledBorder("3. Input gain"));
 		
 		add(inputPanel,BorderLayout.NORTH);
 		add(params,BorderLayout.CENTER);
@@ -188,11 +187,11 @@ public class Flanger extends JFrame {
 
 	private JPanel buildInputPanel() {
 		JPanel fileChooserPanel = new JPanel(new BorderLayout());
-		fileChooserPanel.setBorder(new TitledBorder("1... Or choose your audio"));
+		fileChooserPanel.setBorder(new TitledBorder("Or select a file"));
 		
 		final JFileChooser fileChooser = new JFileChooser();
 		
-		JButton chooseFileButton = new JButton("Choose a file...");
+		JButton chooseFileButton = DemoStyle.button("Choose file…");
 		chooseFileButton.addActionListener(new ActionListener(){
 			@Override
 			public void actionPerformed(ActionEvent arg0) {
@@ -274,20 +273,7 @@ public class Flanger extends JFrame {
 
 	public static void main(String... strings) throws InterruptedException,
 			InvocationTargetException {
-		Runnable r = new Runnable() {
-			@Override
-			public void run() {
-				try {
-					UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-				} catch (Exception e) {
-					//ignore failure to set default look en feel;
-				}
-				JFrame frame = new Flanger();
-				frame.pack();
-				frame.setVisible(true);
-			}
-		};
-		new Thread(r).start();
+		DemoStyle.open(Flanger::new, 520, 630);
 	}
 
 	public static class FlangerStarter extends TarsosDSPExampleStarter {
@@ -299,7 +285,7 @@ public class Flanger extends JFrame {
 
 		@Override
 		public String description(){
-			return "Applies a flanger effect to audio.";
+			return "Sweep a short delay over a file or live input.";
 		}
 
 		@Override

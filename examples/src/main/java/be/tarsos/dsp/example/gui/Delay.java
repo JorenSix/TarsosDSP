@@ -41,7 +41,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
-import javax.swing.UIManager;
 import javax.swing.border.TitledBorder;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -87,15 +86,14 @@ public class Delay extends JFrame {
 	public Delay() {
 		this.setLayout(new BorderLayout());
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-		this.setLocationRelativeTo(null);
-		this.setTitle("Delay Effect Example");
+		this.setTitle("Echo effect");
 		JPanel inputPanel = new MicrophoneInputPanel();
 		inputPanel.addPropertyChangeListener("mixer",mixerChangedListener);
 
 		this.addWindowListener(new java.awt.event.WindowAdapter() {
 			@Override
 			public void windowClosed(java.awt.event.WindowEvent windowEvent) {
-				dispatcher.stop();
+				if (dispatcher != null) dispatcher.stop();
 			}
 		});
 		
@@ -105,9 +103,9 @@ public class Delay extends JFrame {
 		echoLengthSlider.addChangeListener(new ChangeListener(){
 			@Override
 			public void stateChanged(ChangeEvent arg0) {
+				defaultDelay = echoLengthSlider.getValue();
 				if (delayEffect != null) {
 					double echoLength = echoLengthSlider.getValue() / 1000.0;
-					echoLengthSlider.setToolTipText("Echo length: " + echoLength + "ms");
 					delayEffect.setEchoLength(echoLength);
 				}
 				
@@ -121,9 +119,9 @@ public class Delay extends JFrame {
 		decaySlider.addChangeListener(new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent arg0) {
+				defaultDecay = decaySlider.getValue();
 				if (delayEffect != null) {
 					double decay = decaySlider.getValue() / 100.0;
-					echoLengthSlider.setToolTipText("Decay: " + decaySlider.getValue()  + "%");
 					delayEffect.setDecay(decay);
 				}
 			}
@@ -132,14 +130,14 @@ public class Delay extends JFrame {
 		
 		
 		JPanel params = new JPanel(new GridLayout(0,1));
-		params.setBorder(new TitledBorder("2. Set the algorithm parameters"));
+		params.setBorder(new TitledBorder("2. Effect settings"));
 		
-		JLabel label = new JLabel("Decay");
+		JLabel label = DemoStyle.readout("Decay", decaySlider, "%", 1);
 		label.setToolTipText("The decay factor in % (100 is no change).");
 		params.add(label);
 		params.add(decaySlider);
 		
-		label = new JLabel("Echo length (in ms)");
+		label = DemoStyle.readout("Echo length", echoLengthSlider, " ms", 1);
 		label.setToolTipText("The echo length in ms.");
 		params.add(label);
 		params.add(echoLengthSlider);	
@@ -150,20 +148,20 @@ public class Delay extends JFrame {
 		gainSlider.addChangeListener(new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent arg0) {
+				defaultInputGain = gainSlider.getValue();
 				if (inputGain != null) {
 					double gainValue = gainSlider.getValue() / 100.0;
-					echoLengthSlider.setToolTipText("Gain: " + gainSlider.getValue()  + "%");
 					inputGain.setGain(gainValue);
 				}
 			}
 		});
 		
 		JPanel gainPanel = new JPanel(new BorderLayout());
-		label = new JLabel("Gain (in %)");
+		label = DemoStyle.readout("Gain", gainSlider, "%", 1);
 		label.setToolTipText("Volume in % (100 is no change).");
 		gainPanel.add(label,BorderLayout.NORTH);
 		gainPanel.add(gainSlider,BorderLayout.CENTER);
-		gainPanel.setBorder(new TitledBorder("3. Optionally change the input volume"));
+		gainPanel.setBorder(new TitledBorder("3. Input gain"));
 		
 		add(inputPanel,BorderLayout.NORTH);
 		add(params,BorderLayout.CENTER);
@@ -212,22 +210,7 @@ public class Delay extends JFrame {
 
 	public static void main(String... strings) throws InterruptedException,
 			InvocationTargetException {
-		Runnable r = new Runnable() {
-			@Override
-			public void run() {
-				try {
-					UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-				} catch (Exception e) {
-					//ignore failure to set default look en feel;
-				}
-				JFrame frame = new Delay();
-				frame.pack();
-				frame.setVisible(true);
-			}
-		};
-
-		new Thread(r).start();
-
+		DemoStyle.open(Delay::new, 490, 510);
 	}
 
 	public static class DelayStarter extends TarsosDSPExampleStarter {
@@ -239,7 +222,7 @@ public class Delay extends JFrame {
 
 		@Override
 		public String description(){
-			return "Applies an echo or delay effect to incoming audio.";
+			return "Add a delayed echo to microphone audio.";
 		}
 
 		@Override
