@@ -28,8 +28,8 @@ import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
 
 /**
- * Is responsible to call a pitch estimation algorithm. It also calculates progress. 
- * The underlying pitch detection algorithm must implement the {@link PitchDetector} interface. 
+ * Runs a pitch detector on each audio block and passes the result and the
+ * original event to a handler.
  * @author Joren Six
  */
 public class PitchProcessor implements AudioProcessor {
@@ -122,18 +122,23 @@ public class PitchProcessor implements AudioProcessor {
 	public PitchProcessor(PitchEstimationAlgorithm algorithm, float sampleRate,
 			int bufferSize,
 			PitchDetectionHandler handler) {
-		detector = algorithm.getDetector(sampleRate, bufferSize);
-		this.handler = handler;	
+		this(algorithm.getDetector(sampleRate, bufferSize), handler);
 	}
-	
+
+	/**
+	 * Uses a caller-configured detector for every block.
+	 * @param detector detector configured for the input sample rate and block size
+	 * @param handler receives the detection result and the original audio event
+	 */
+	public PitchProcessor(PitchDetector detector, PitchDetectionHandler handler) {
+		this.detector = detector;
+		this.handler = handler;
+	}
+
 	@Override
 	public boolean process(AudioEvent audioEvent) {
-		float[] audioFloatBuffer = audioEvent.getFloatBuffer();
-		
-		PitchDetectionResult result = detector.getPitch(audioFloatBuffer);
-		
-		
-		handler.handlePitch(result,audioEvent);
+		PitchDetectionResult result = detector.getPitch(audioEvent.getFloatBuffer());
+		handler.handlePitch(result, audioEvent);
 		return true;
 	}
 
