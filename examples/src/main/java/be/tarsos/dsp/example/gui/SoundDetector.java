@@ -28,20 +28,11 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.Clip;
-import javax.sound.sampled.DataLine;
-import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.Mixer;
-import javax.sound.sampled.TargetDataLine;
-import javax.sound.sampled.UnsupportedAudioFileException;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -52,13 +43,10 @@ import javax.swing.border.TitledBorder;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
 import be.tarsos.dsp.SilenceDetector;
 import be.tarsos.dsp.example.TarsosDSPExampleStarter;
-import be.tarsos.dsp.example.unverified.Shared;
-import be.tarsos.dsp.io.jvm.JVMAudioInputStream;
 
 public class SoundDetector extends JFrame implements AudioProcessor {
 
@@ -71,42 +59,16 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 	ArrayList<Clip> clipList;
 	int counter;
 	double threshold;
-	AudioDispatcher dispatcher;
-	Mixer currentMixer;
 	private final GaphPanel graphPanel;
-	SilenceDetector silenceDetector;
 	
 
 	public SoundDetector() {
 		this.setLayout(new BorderLayout());
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		this.setTitle("Sound detector");
-		addWindowListener(new java.awt.event.WindowAdapter() {
-			@Override public void windowClosed(java.awt.event.WindowEvent e) {
-				if (dispatcher != null) dispatcher.stop();
-			}
-		});
 		this.threshold = SilenceDetector.DEFAULT_SILENCE_THRESHOLD;
-		
-		JPanel inputPanel = new MicrophoneInputPanel();
-		//add(inputPanel);
-		inputPanel.addPropertyChangeListener("mixer",
-				new PropertyChangeListener() {
-					@Override
-					public void propertyChange(PropertyChangeEvent arg0) {
-						try {
-							setNewMixer((Mixer) arg0.getNewValue());
-						} catch (LineUnavailableException e) {
-							// TODO Auto-generated catch block
-							e.printStackTrace();
-						} catch (UnsupportedAudioFileException e) {
-							// TODO Auto-generated catch block
-							e.printStackTrace();
-						}
-					}
-				});
-		
-				
+		JPanel inputPanel = new MicrophoneInputPanel(512, dispatcher -> dispatcher.addAudioProcessor(this));
+
 		JSlider thresholdSlider = initialzeThresholdSlider();		
 		JPanel params = new JPanel(new BorderLayout());
 		params.setBorder(new TitledBorder("2. Detection threshold"));
@@ -231,59 +193,9 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 				JSlider source = (JSlider) e.getSource();
 				threshold = source.getValue();
 				graphPanel.setThresholdLevel(threshold);
-			    if (currentMixer != null && !source.getValueIsAdjusting()) {
-			        try {
-						setNewMixer(currentMixer);
-					} catch (LineUnavailableException e1) {
-						// TODO Auto-generated catch block
-						e1.printStackTrace();
-					} catch (UnsupportedAudioFileException e1) {
-						// TODO Auto-generated catch block
-						e1.printStackTrace();
-					}
-			    }
 			}
 		});
 		return thresholdSlider;
-	}
-
-	private void setNewMixer(Mixer mixer) throws LineUnavailableException,
-			UnsupportedAudioFileException {
-		
-		if(dispatcher!= null){
-			dispatcher.stop();
-		}
-		currentMixer = mixer;
-		
-		float sampleRate = 44100;
-		int bufferSize = 512;
-		int overlap = 0;
-		
-		textArea.append("Started listening with " + Shared.toLocalString(mixer.getMixerInfo().getName()) + "\n\tparams: " + threshold + "dB\n");
-
-		final AudioFormat format = new AudioFormat(sampleRate, 16, 1, true,
-				true);
-		final DataLine.Info dataLineInfo = new DataLine.Info(
-				TargetDataLine.class, format);
-		TargetDataLine line;
-		line = (TargetDataLine) mixer.getLine(dataLineInfo);
-		final int numberOfSamples = bufferSize;
-		line.open(format, numberOfSamples);
-		line.start();
-		final AudioInputStream stream = new AudioInputStream(line);
-
-		JVMAudioInputStream audioStream = new JVMAudioInputStream(stream);
-		// create a new dispatcher
-		dispatcher = new AudioDispatcher(audioStream, bufferSize,
-				overlap);
-
-		// add a processor, handle percussion event.
-		silenceDetector = new SilenceDetector(threshold,false);
-		dispatcher.addAudioProcessor(silenceDetector);
-		dispatcher.addAudioProcessor(this);
-
-		// run the dispatcher (on a new thread).
-		new Thread(dispatcher,"Audio dispatching").start();
 	}
 
 	public static void main(String... strings) throws InterruptedException,
@@ -293,7 +205,7 @@ public class SoundDetector extends JFrame implements AudioProcessor {
 
 	@Override
 	public boolean process(AudioEvent audioEvent) {
-		double level = silenceDetector.currentSPL();
+		double level = audioEvent.getdBSPL();
 		long time = System.currentTimeMillis();
 		javax.swing.SwingUtilities.invokeLater(() -> handleSound(level, time));
 		return true;
