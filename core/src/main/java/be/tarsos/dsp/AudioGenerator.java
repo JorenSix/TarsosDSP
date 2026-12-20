@@ -122,8 +122,8 @@ public class AudioGenerator implements Runnable {
 
 	@Override
 	public void run() {
-		try (ProcessorChain processors = chain) {
-			while (!processors.isStopped()) {
+		try {
+			while (!chain.isStopped()) {
 				int step = floatStepSize;
 				System.arraycopy(audioFloatBuffer, step, audioFloatBuffer, 0, floatOverlap);
 				Arrays.fill(audioFloatBuffer, floatOverlap, audioFloatBuffer.length, 0f);
@@ -132,8 +132,11 @@ public class AudioGenerator implements Runnable {
 				audioEvent.setBytesProcessed(samplesProcessed * format.getFrameSize());
 				audioEvent.setBytesProcessing(step * format.getFrameSize());
 				samplesProcessed += step;
-				processors.process(audioEvent);
+				chain.process(audioEvent);
 			}
+		} catch (RuntimeException | Error cause) {
+			chain.terminate(cause);
+			throw cause;
 		}
 	}
 

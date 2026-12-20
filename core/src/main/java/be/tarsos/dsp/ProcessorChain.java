@@ -62,6 +62,7 @@ final class ProcessorChain implements AutoCloseable {
         AudioProcessor[] pending;
         synchronized (this) {
             processing = false;
+            if (original != null) retireAll();
             if (retired.isEmpty()) return;
             pending = drain();
         }
@@ -74,26 +75,36 @@ final class ProcessorChain implements AutoCloseable {
         return pending;
     }
 
+    private void retireAll() {
+        stopped = true;
+        retired.addAll(processors);
+        processors.clear();
+        snapshot = null;
+    }
+
     @Override
     public void close() {
+        terminate(null);
+    }
+
+    void terminate(Throwable cause) {
         AudioProcessor[] pending;
         synchronized (this) {
             if (stopped) return;
-            stopped = true;
-            retired.addAll(processors);
-            processors.clear();
-            snapshot = null;
+            retireAll();
             if (processing) return;
             pending = drain();
         }
-        finish(pending, null);
+        finish(pending, cause);
     }
 
     private static void finish(AudioProcessor[] pending, Throwable original) {
         Throwable failure = original;
         for (AudioProcessor processor : pending) {
             try {
-                processor.processingFinished();
+                if (failure != null && processor instanceof FailureAwareAudioProcessor)
+                    ((FailureAwareAudioProcessor) processor).processingFailed(failure);
+                else processor.processingFinished();
             } catch (RuntimeException | Error ex) {
                 if (failure == null) failure = ex;
                 else if (ex != failure) failure.addSuppressed(ex);
