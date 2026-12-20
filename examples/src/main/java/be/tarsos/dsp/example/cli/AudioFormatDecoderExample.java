@@ -48,7 +48,7 @@ public class AudioFormatDecoderExample extends TarsosDSPExampleStarter {
 	}
 
 	public String description(){
-		return "Extract features from audio.";
+		return "Decode audio and report its duration.";
 	}
 
 	public boolean hasGUI(){

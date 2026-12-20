@@ -32,6 +32,7 @@ import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.Mixer;
 import javax.sound.sampled.TargetDataLine;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
@@ -85,13 +86,44 @@ public class AudioDispatcherFactory {
 	 * @throws LineUnavailableException
 	 */
 	public static AudioDispatcher fromDefaultMicrophone(final int sampleRate,final int audioBufferSize, final int bufferOverlap) throws LineUnavailableException {
-		final AudioFormat format = new AudioFormat(sampleRate, 16, 1, true,true);
-		TargetDataLine line =  AudioSystem.getTargetDataLine(format);
-		line.open(format, audioBufferSize);
-		line.start();
-		AudioInputStream stream = new AudioInputStream(line);
-		TarsosDSPAudioInputStream audioStream = new JVMAudioInputStream(stream);
-		return new AudioDispatcher(audioStream,audioBufferSize,bufferOverlap);
+		validate(audioBufferSize, bufferOverlap);
+		if (sampleRate <= 0) throw new IllegalArgumentException("Expected a positive sample rate");
+		AudioFormat format = new AudioFormat(sampleRate, 16, 1, true, true);
+		return capture(AudioSystem.getTargetDataLine(format), format, audioBufferSize, bufferOverlap);
+	}
+
+	/** Opens the selected microphone for signed 16-bit mono capture at 44.1 kHz. */
+	public static AudioDispatcher fromMicrophone(Mixer.Info mixer, int size, int overlap)
+			throws LineUnavailableException {
+		validate(size, overlap);
+		AudioFormat format = new AudioFormat(44100, 16, 1, true, false);
+		return capture(AudioSystem.getTargetDataLine(format, mixer), format, size, overlap);
+	}
+
+	static AudioDispatcher capture(TargetDataLine line, AudioFormat format, int size, int overlap)
+			throws LineUnavailableException {
+		try {
+			line.open(format, Math.multiplyExact(size, format.getFrameSize()));
+			line.start();
+			return new AudioDispatcher(new JVMAudioInputStream(new AudioInputStream(line)), size, overlap);
+		} catch (LineUnavailableException | RuntimeException | Error cause) {
+			try { line.close(); } catch (RuntimeException close) { cause.addSuppressed(close); }
+			throw cause;
+		}
+	}
+
+	private static void validate(int size, int overlap) {
+		if (size <= 0 || overlap < 0 || overlap >= size)
+			throw new IllegalArgumentException("Expected 0 <= overlap < buffer size");
+	}
+
+	static AudioDispatcher own(TarsosDSPAudioInputStream input, int size, int overlap) {
+		try {
+			return new AudioDispatcher(input, size, overlap);
+		} catch (RuntimeException | Error cause) {
+			try { input.close(); } catch (IOException | RuntimeException close) { cause.addSuppressed(close); }
+			throw cause;
+		}
 	}
 	
 	/**
@@ -118,7 +150,7 @@ public class AudioDispatcherFactory {
 		final long length = byteArray.length / audioFormat.getFrameSize();
 		final AudioInputStream stream = new AudioInputStream(bais, audioFormat, length);
 		TarsosDSPAudioInputStream audioStream = new JVMAudioInputStream(stream);
-		return new AudioDispatcher(audioStream, audioBufferSize, bufferOverlap);
+		return own(audioStream, audioBufferSize, bufferOverlap);
 	}
 	
 	
@@ -138,9 +170,10 @@ public class AudioDispatcherFactory {
 	 */
 	public static AudioDispatcher fromURL(final URL audioURL, final int audioBufferSize,final int bufferOverlap)
 	throws UnsupportedAudioFileException, IOException {
+		validate(audioBufferSize, bufferOverlap);
 		final AudioInputStream stream = AudioSystem.getAudioInputStream(audioURL);
 		TarsosDSPAudioInputStream audioStream = new JVMAudioInputStream(stream);
-		return new AudioDispatcher(audioStream, audioBufferSize, bufferOverlap);
+		return own(audioStream, audioBufferSize, bufferOverlap);
 	}
 	
 	/**
@@ -182,13 +215,7 @@ public class AudioDispatcherFactory {
 	 * @return A new audioprocessor.
 	 */
 	public static AudioDispatcher fromPipe(final String source,final int targetSampleRate, final int audioBufferSize,final int bufferOverlap,final double startTimeOffset){
-		if(source.startsWith("http") || (new File(source).exists() && new File(source).isFile() && new File(source).canRead())){
-			PipedAudioStream f = new PipedAudioStream(source);
-			TarsosDSPAudioInputStream audioStream = f.getMonoStream(targetSampleRate,startTimeOffset);
-			return new AudioDispatcher(audioStream, audioBufferSize, bufferOverlap);
-		}else{
-			throw new IllegalArgumentException("The file " + source + " is not a readable file. Does it exist?");
-		}
+		return fromPipe(source, targetSampleRate, audioBufferSize, bufferOverlap, startTimeOffset, -1);
 	}
 	
 	/**
@@ -212,13 +239,20 @@ public class AudioDispatcherFactory {
 	 * @return A new audioprocessor.
 	 */
 	public static AudioDispatcher fromPipe(final String source,final int targetSampleRate, final int audioBufferSize,final int bufferOverlap,final double startTimeOffset,final double numberOfSeconds){
-		if(new File(source).exists()&&new File(source).isFile() && new File(source).canRead()){
-			PipedAudioStream f = new PipedAudioStream(source);
-			TarsosDSPAudioInputStream audioStream = f.getMonoStream(targetSampleRate,startTimeOffset,numberOfSeconds);
-			return new AudioDispatcher(audioStream, audioBufferSize, bufferOverlap);
-		}else{
-			throw new IllegalArgumentException("The file " + source + " is not a readable file. Does it exist?");
+		validate(audioBufferSize, bufferOverlap);
+		if (targetSampleRate <= 0 || !Double.isFinite(startTimeOffset) || startTimeOffset < 0
+				|| !Double.isFinite(numberOfSeconds))
+			throw new IllegalArgumentException("Invalid decoder rate, offset or duration");
+		File file = new File(source);
+		if (!file.isFile() || !file.canRead()) {
+			java.net.URI uri = java.net.URI.create(source);
+			if (uri.getHost() == null || !("http".equalsIgnoreCase(uri.getScheme())
+					|| "https".equalsIgnoreCase(uri.getScheme())))
+				throw new IllegalArgumentException("Expected a readable file or HTTP(S) URL");
 		}
+		PipedAudioStream pipe = new PipedAudioStream(source);
+		return own(pipe.getMonoStream(targetSampleRate, startTimeOffset, numberOfSeconds),
+				audioBufferSize, bufferOverlap);
 	}
 	
 	
@@ -238,9 +272,10 @@ public class AudioDispatcherFactory {
 	 */
 	public static AudioDispatcher fromFile(final File audioFile, final int audioBufferSize,final int bufferOverlap)
 			throws UnsupportedAudioFileException, IOException {
+		validate(audioBufferSize, bufferOverlap);
 		final AudioInputStream stream = AudioSystem.getAudioInputStream(audioFile);
 		TarsosDSPAudioInputStream audioStream = new JVMAudioInputStream(stream);
-		return new AudioDispatcher(audioStream, audioBufferSize, bufferOverlap);
+		return own(audioStream, audioBufferSize, bufferOverlap);
 	}
 	
 	/**
@@ -297,6 +332,7 @@ public class AudioDispatcherFactory {
      */
     public static AudioDispatcher fromFileMono(File file, int size, int overlap, int channel)
             throws UnsupportedAudioFileException, IOException {
+        validate(size, overlap);
         AudioInputStream stream = AudioSystem.getAudioInputStream(file);
         try {
             AudioFormat format = stream.getFormat();

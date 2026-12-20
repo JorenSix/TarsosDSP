@@ -74,7 +74,7 @@ public class AudioResourceUtils {
 				}
 			}
 		} catch (MalformedURLException e) {
-			e.printStackTrace();
+			throw new IllegalArgumentException("Invalid playlist URL", e);
 		}
 		return inputFile;
 	}
@@ -91,7 +91,7 @@ public class AudioResourceUtils {
 				}
 			}
 		} catch (MalformedURLException e) {
-			e.printStackTrace();
+			throw new IllegalArgumentException("Invalid playlist URL", e);
 		}
 		return inputFile;
 	}
@@ -114,7 +114,7 @@ public class AudioResourceUtils {
 				}
 			}
 		} catch (MalformedURLException e) {
-			e.printStackTrace();
+			throw new IllegalArgumentException("Invalid playlist URL", e);
 		}
 
 		return inputFile;
@@ -138,7 +138,7 @@ public class AudioResourceUtils {
 				}
 			}
 		} catch (MalformedURLException e) {
-			e.printStackTrace();
+			throw new IllegalArgumentException("Invalid playlist URL", e);
 		}
 		return inputFile;
 	}
@@ -152,19 +152,19 @@ public class AudioResourceUtils {
 	 * @return The contents of the file.
 	 */
 	public static String readTextFromUrl(URL url) {
-		StringBuffer fubber = new StringBuffer();
+		StringBuilder text = new StringBuilder();
 		try {
-			BufferedReader in = new BufferedReader(new InputStreamReader(
-					url.openStream()));
-			String inputLine;
-			while ((inputLine = in.readLine()) != null) {
-				fubber.append(inputLine).append("\n");
+			java.net.URLConnection connection = url.openConnection();
+			connection.setConnectTimeout(10000);
+			connection.setReadTimeout(10000);
+			try (BufferedReader in = new BufferedReader(new InputStreamReader(
+					connection.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+				String line;
+				while ((line = in.readLine()) != null) text.append(line).append('\n');
 			}
-			in.close();
-		} catch (IOException exception) {
-			exception.printStackTrace();
+		} catch (IOException ex) {
+			throw new java.io.UncheckedIOException("Cannot read playlist", ex);
 		}
-		return fubber.toString();
+		return text.toString();
 	}
-
 }

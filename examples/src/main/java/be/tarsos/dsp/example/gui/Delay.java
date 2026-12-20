@@ -26,33 +26,20 @@ package be.tarsos.dsp.example.gui;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.lang.reflect.InvocationTargetException;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.DataLine;
-import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.Mixer;
-import javax.sound.sampled.TargetDataLine;
-import javax.sound.sampled.UnsupportedAudioFileException;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
-import javax.swing.UIManager;
 import javax.swing.border.TitledBorder;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.GainProcessor;
 import be.tarsos.dsp.effects.DelayEffect;
 import be.tarsos.dsp.example.TarsosDSPExampleStarter;
-import be.tarsos.dsp.io.TarsosDSPAudioInputStream;
 import be.tarsos.dsp.io.jvm.AudioPlayer;
-import be.tarsos.dsp.io.jvm.JVMAudioInputStream;
 
 public class Delay extends JFrame {
 	
@@ -60,7 +47,6 @@ public class Delay extends JFrame {
 	 * 
 	 */
 	private static final long serialVersionUID = -5020248948695915733L;
-	private AudioDispatcher dispatcher;
 	private DelayEffect delayEffect;
 	private GainProcessor inputGain;
 	
@@ -68,46 +54,28 @@ public class Delay extends JFrame {
 	private int defaultDelay = 200;//ms
 	private int defaultDecay = 50;//%
 	
-	PropertyChangeListener mixerChangedListener = new PropertyChangeListener() {
-		@Override
-		public void propertyChange(PropertyChangeEvent arg0) {
-			try {
-				setNewMixer((Mixer) arg0.getNewValue());
-			} catch (LineUnavailableException e) {
-				// TODO Auto-generated catch block
-				e.printStackTrace();
-			} catch (UnsupportedAudioFileException e) {
-				// TODO Auto-generated catch block
-				e.printStackTrace();
-			}
-		}
-	};
-	
-	
 	public Delay() {
 		this.setLayout(new BorderLayout());
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-		this.setLocationRelativeTo(null);
-		this.setTitle("Delay Effect Example");
-		JPanel inputPanel = new MicrophoneInputPanel();
-		inputPanel.addPropertyChangeListener("mixer",mixerChangedListener);
-
-		this.addWindowListener(new java.awt.event.WindowAdapter() {
-			@Override
-			public void windowClosed(java.awt.event.WindowEvent windowEvent) {
-				dispatcher.stop();
-			}
+		this.setTitle("Echo effect");
+		JPanel inputPanel = new MicrophoneInputPanel(1024, dispatcher -> {
+			delayEffect = new DelayEffect(defaultDelay / 1000.0, defaultDecay / 100.0,
+					dispatcher.getFormat().getSampleRate());
+			inputGain = new GainProcessor(defaultInputGain / 100.0);
+			dispatcher.addAudioProcessor(inputGain);
+			dispatcher.addAudioProcessor(delayEffect);
+			dispatcher.addAudioProcessor(new AudioPlayer(dispatcher.getFormat()));
 		});
-		
+
 		final JSlider echoLengthSlider = new JSlider(1, 4000);
 		echoLengthSlider.setValue(defaultDelay);
 		echoLengthSlider.setPaintLabels(true);
 		echoLengthSlider.addChangeListener(new ChangeListener(){
 			@Override
 			public void stateChanged(ChangeEvent arg0) {
+				defaultDelay = echoLengthSlider.getValue();
 				if (delayEffect != null) {
 					double echoLength = echoLengthSlider.getValue() / 1000.0;
-					echoLengthSlider.setToolTipText("Echo length: " + echoLength + "ms");
 					delayEffect.setEchoLength(echoLength);
 				}
 				
@@ -121,9 +89,9 @@ public class Delay extends JFrame {
 		decaySlider.addChangeListener(new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent arg0) {
+				defaultDecay = decaySlider.getValue();
 				if (delayEffect != null) {
 					double decay = decaySlider.getValue() / 100.0;
-					echoLengthSlider.setToolTipText("Decay: " + decaySlider.getValue()  + "%");
 					delayEffect.setDecay(decay);
 				}
 			}
@@ -132,14 +100,14 @@ public class Delay extends JFrame {
 		
 		
 		JPanel params = new JPanel(new GridLayout(0,1));
-		params.setBorder(new TitledBorder("2. Set the algorithm parameters"));
+		params.setBorder(new TitledBorder("2. Effect settings"));
 		
-		JLabel label = new JLabel("Decay");
+		JLabel label = DemoStyle.readout("Decay", decaySlider, "%", 1);
 		label.setToolTipText("The decay factor in % (100 is no change).");
 		params.add(label);
 		params.add(decaySlider);
 		
-		label = new JLabel("Echo length (in ms)");
+		label = DemoStyle.readout("Echo length", echoLengthSlider, " ms", 1);
 		label.setToolTipText("The echo length in ms.");
 		params.add(label);
 		params.add(echoLengthSlider);	
@@ -150,20 +118,20 @@ public class Delay extends JFrame {
 		gainSlider.addChangeListener(new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent arg0) {
+				defaultInputGain = gainSlider.getValue();
 				if (inputGain != null) {
 					double gainValue = gainSlider.getValue() / 100.0;
-					echoLengthSlider.setToolTipText("Gain: " + gainSlider.getValue()  + "%");
 					inputGain.setGain(gainValue);
 				}
 			}
 		});
 		
 		JPanel gainPanel = new JPanel(new BorderLayout());
-		label = new JLabel("Gain (in %)");
+		label = DemoStyle.readout("Gain", gainSlider, "%", 1);
 		label.setToolTipText("Volume in % (100 is no change).");
 		gainPanel.add(label,BorderLayout.NORTH);
 		gainPanel.add(gainSlider,BorderLayout.CENTER);
-		gainPanel.setBorder(new TitledBorder("3. Optionally change the input volume"));
+		gainPanel.setBorder(new TitledBorder("3. Input gain"));
 		
 		add(inputPanel,BorderLayout.NORTH);
 		add(params,BorderLayout.CENTER);
@@ -172,62 +140,9 @@ public class Delay extends JFrame {
 	
 
 
-	private void setNewMixer(Mixer mixer) throws LineUnavailableException,
-			UnsupportedAudioFileException {
-
-		if (dispatcher != null) {
-			dispatcher.stop();
-		}
-
-		float sampleRate = 44100;
-		int bufferSize = 1024;
-		int overlap = 0;
-
-		final AudioFormat format = new AudioFormat(sampleRate, 16, 1, true,
-				false);
-		final DataLine.Info dataLineInfo = new DataLine.Info(
-				TargetDataLine.class, format);
-		TargetDataLine line;
-		line = (TargetDataLine) mixer.getLine(dataLineInfo);
-		final int numberOfSamples = bufferSize;
-		line.open(format, numberOfSamples);
-		line.start();
-		final AudioInputStream stream = new AudioInputStream(line);
-		final TarsosDSPAudioInputStream audioStream = new JVMAudioInputStream(stream);
-
-		// create a new dispatcher
-		dispatcher = new AudioDispatcher(audioStream, bufferSize, overlap);
-		
-		delayEffect = new DelayEffect(defaultDelay/1000.0,defaultDecay/100.0,sampleRate);
-		inputGain = new GainProcessor(defaultInputGain/100.0);
-		
-		//add  processors
-		dispatcher.addAudioProcessor(inputGain);
-		dispatcher.addAudioProcessor(delayEffect);
-		dispatcher.addAudioProcessor(new AudioPlayer(format));
-
-		// run the dispatcher (on a new thread).
-		new Thread(dispatcher, "Audio dispatching").start();
-	}
-
 	public static void main(String... strings) throws InterruptedException,
 			InvocationTargetException {
-		Runnable r = new Runnable() {
-			@Override
-			public void run() {
-				try {
-					UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-				} catch (Exception e) {
-					//ignore failure to set default look en feel;
-				}
-				JFrame frame = new Delay();
-				frame.pack();
-				frame.setVisible(true);
-			}
-		};
-
-		new Thread(r).start();
-
+		DemoStyle.open(Delay::new, 490, 510);
 	}
 
 	public static class DelayStarter extends TarsosDSPExampleStarter {
@@ -239,7 +154,7 @@ public class Delay extends JFrame {
 
 		@Override
 		public String description(){
-			return "Applies an echo or delay effect to incoming audio.";
+			return "Add a delayed echo to microphone audio.";
 		}
 
 		@Override

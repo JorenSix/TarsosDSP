@@ -26,24 +26,16 @@ package be.tarsos.dsp.ui.layers;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.io.File;
-import java.io.IOException;
 import java.util.Map;
 import java.util.TreeMap;
 
-import javax.sound.sampled.UnsupportedAudioFileException;
-
 import be.tarsos.dsp.AudioDispatcher;
-import be.tarsos.dsp.StopAudioProcessor;
-import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.pitch.GeneralizedGoertzel;
-import be.tarsos.dsp.pitch.Goertzel.FrequenciesDetectedHandler;
 import be.tarsos.dsp.ui.Axis;
 import be.tarsos.dsp.ui.CoordinateSystem;
 import be.tarsos.dsp.util.PitchConverter;
 
-
-
-public class GeneralizedGoertzelLayer implements Layer{
+public class GeneralizedGoertzelLayer extends AnalysisLayer{
 
 	private TreeMap<Double, double[]> features;
 	private final CoordinateSystem cs;
@@ -51,7 +43,8 @@ public class GeneralizedGoertzelLayer implements Layer{
 	
 
 	private double maxSpectralEnergy = 0;
-	private double minSpectralEnergy = 100000;
+	private final javax.swing.Timer debounce = new javax.swing.Timer(150, e -> calculateFeatures());
+	private float xMin, xMax, yMin, yMax;
 	private float[] binStartingPointsInCents;
 	private float binWith;// in seconds
 	private float binHeight;// in cents
@@ -61,11 +54,13 @@ public class GeneralizedGoertzelLayer implements Layer{
 	public GeneralizedGoertzelLayer(CoordinateSystem cs, File audioFile, int binHeightInCents) {
 		this.cs = cs;		
 		this.audioFile = audioFile;
+		debounce.setRepeats(false);
 	}
 
 	public void draw(Graphics2D graphics) {
 		
-		calculateFeatures();
+		if (xMin != cs.getMin(Axis.X) || xMax != cs.getMax(Axis.X)
+				|| yMin != cs.getMin(Axis.Y) || yMax != cs.getMax(Axis.Y)) refresh();
 		
 		if(features != null){
 			Map<Double, double[]> spectralInfoSubMap = features.subMap(
@@ -100,75 +95,64 @@ public class GeneralizedGoertzelLayer implements Layer{
 	
 
 	
-	public void calculateFeatures() {
-		try {
-			//maxSpectralEnergy = 0;
-			//minSpectralEnergy = 100000;
-			int blockSize = 8000;
-			int overlap = 7500;
-			AudioDispatcher adp =  AudioDispatcherFactory.fromFile(audioFile, blockSize,overlap);
-			adp.skip(Math.max(0, cs.getMin(Axis.X)/1000.0));
-			adp.addAudioProcessor(new StopAudioProcessor(cs.getMax(Axis.X)/1000.0));
-			
-			final float sampleRate = adp.getFormat().getFrameRate();
-			
-			double lowFrequencyInCents = cs.getMin(Axis.Y);
-			double highFrequencyInCents = cs.getMax(Axis.Y);
-			
-			int steps = 50; // 100 steps;
-			double stepInCents = (highFrequencyInCents - lowFrequencyInCents) / (float) steps;
-			
+	@Override void refresh() {
+		cancelAnalysis();
+		xMin = cs.getMin(Axis.X);
+		xMax = cs.getMax(Axis.X);
+		yMin = cs.getMin(Axis.Y);
+		yMax = cs.getMax(Axis.Y);
+		debounce.restart();
+	}
 
-			binWith = (blockSize - overlap)	/  sampleRate;
-			binHeight = (float) stepInCents;
+	@Override public void detach() {
+		debounce.stop();
+		super.detach();
+	}
+
+	public void calculateFeatures() {
+		debounce.stop();
+		double start = Math.max(0, cs.getMin(Axis.X) / 1000.0);
+		double end = cs.getMax(Axis.X) / 1000.0;
+		double low = cs.getMin(Axis.Y);
+		double high = cs.getMax(Axis.Y);
+		submit(task -> {
+			int size = 8000, hop = 500, steps = 50;
+			AudioDispatcher adp = task.open(audioFile, size, size - hop);
+			float rate = adp.getFormat().getSampleRate();
+			float width = hop / rate;
+			float height = (float) ((high - low) / steps);
 			double[] frequencies = new double[steps];
-			binStartingPointsInCents = new float[steps];
-			for(int i = 0 ; i< steps ; i++){
-				double valueInCents = i * stepInCents + lowFrequencyInCents;
-				frequencies[i] = PitchConverter.absoluteCentToHertz(valueInCents);
-				binStartingPointsInCents[i]=(float)valueInCents;
+			float[] bins = new float[steps];
+			for (int i = 0; i < steps; i++) {
+				bins[i] = (float) (low + i * height);
+				frequencies[i] = PitchConverter.absoluteCentToHertz(bins[i]);
 			}
-			
-			final TreeMap<Double, double[]> fe = new TreeMap<Double, double[]>();
-			
-			FrequenciesDetectedHandler handler= new FrequenciesDetectedHandler(){
-				int i = 0;
-				@Override
-				public void handleDetectedFrequencies(double time, double[] frequencies,
-						double[] powers, double[] allFrequencies,
-						double[] allPowers) {
-						
-						double timeStamp = (Math.max(0, cs.getMin(Axis.X)/1000.0)) + i * binWith;
-						i++;
-						fe.put(timeStamp,allPowers.clone());
-				}};
-				
-			final GeneralizedGoertzel goertzel = new GeneralizedGoertzel(sampleRate,blockSize,frequencies,handler);
-			adp.addAudioProcessor(goertzel);
+			TreeMap<Double, double[]> results = new TreeMap<>();
+			adp.skip(start);
+			adp.addAudioProcessor(new GeneralizedGoertzel(rate, size, frequencies,
+					(time, detected, powers, all, values) -> {
+						double timestamp = start + results.size() * (double) width;
+						if (timestamp >= end) {
+							adp.stop();
+							return;
+						}
+						for (int i = 0; i < values.length; i++)
+							values[i] = 20 * Math.log10(1 + Math.abs(values[i]));
+						results.put(timestamp, values);
+					}));
 			adp.run();
-			
-			for (double[] magnitudes : fe.values()) {
-				for (int i = 0; i < magnitudes.length; i++) {
-					if(magnitudes[i]==0){
-						magnitudes[i] = 1.0/(float)1e10;
-					}
-					//to dB
-					magnitudes[i] = 20 * Math.log(1+Math.abs(magnitudes[i]))/Math.log(10);
-					
-					maxSpectralEnergy = Math.max(magnitudes[i],maxSpectralEnergy);
-					minSpectralEnergy = Math.min(magnitudes[i],minSpectralEnergy);
-				}
-			}
-			minSpectralEnergy = Math.abs(minSpectralEnergy);
-			this.features = fe;
-			
-		} catch (UnsupportedAudioFileException e) {
-			e.printStackTrace();
-		} catch (IOException e2){
-			e2.printStackTrace();
-		}
-		
-		
+			double peak = 0;
+			for (double[] values : results.values())
+				for (double value : values) peak = Math.max(value, peak);
+			double maximum = peak;
+			return () -> {
+				binWith = width;
+				binHeight = height;
+				binStartingPointsInCents = bins;
+				maxSpectralEnergy = maximum;
+				features = results;
+			};
+		});
 	}
 
 	@Override

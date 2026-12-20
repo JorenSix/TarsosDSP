@@ -26,32 +26,24 @@ package be.tarsos.dsp.ui.layers;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.io.File;
-import java.io.IOException;
 import java.util.Map;
 import java.util.TreeMap;
-
-import javax.sound.sampled.UnsupportedAudioFileException;
 
 import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
 import be.tarsos.dsp.ConstantQ;
-import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.ui.Axis;
 import be.tarsos.dsp.ui.CoordinateSystem;
 import be.tarsos.dsp.util.PitchConverter;
 
-
-
-public class ConstantQLayer implements Layer, Runnable{
+public class ConstantQLayer extends AnalysisLayer implements Runnable{
 
 	private TreeMap<Double, float[]> features;
 	private final CoordinateSystem cs;
 	private final File audioFile;
 	
 
-	private float maxSpectralEnergy = 0;
-	private float minSpectralEnergy = 100000;
 	private float[] binStartingPointsInCents;
 	private float binWith;// in seconds
 	private float binHeight;// in seconds
@@ -81,7 +73,7 @@ public class ConstantQLayer implements Layer, Runnable{
 		this.increment = increment;
 		this.minimumFrequencyInCents = minFreqInCents;
 		this.maximumFrequencyInCents = maxFreqInCents;
-		new Thread(this, "Constant Q Initialization").start();
+		this.binsPerOctave = binsPerOctave;
 	}
 
 	public void draw(Graphics2D graphics) {
@@ -124,21 +116,23 @@ public class ConstantQLayer implements Layer, Runnable{
 	}
 
 	
+	@Override void refresh() { run(); }
+
 	public void run() {
-		try {
+		submit(task -> {
 			
 			float minimumFrequencyInHertz = (float) PitchConverter.absoluteCentToHertz(minimumFrequencyInCents);
 			float maximumFrequencyInHertz = (float) PitchConverter.absoluteCentToHertz(maximumFrequencyInCents);
 
-			final float sampleRate = AudioDispatcherFactory.fromFile(audioFile, 2048,0).getFormat().getFrameRate();
+			final float sampleRate = javax.sound.sampled.AudioSystem.getAudioFileFormat(audioFile).getFormat().getSampleRate();
 			
 			final ConstantQ constantQ = new ConstantQ(sampleRate,minimumFrequencyInHertz,maximumFrequencyInHertz, binsPerOctave);
 
-			binWith = increment	/ sampleRate;
-			binHeight = 1200 / (float) binsPerOctave;
+			float binWith = increment	/ sampleRate;
+			float binHeight = 1200 / (float) binsPerOctave;
 
 			float[] startingPointsInHertz = constantQ.getFreqencies();
-			binStartingPointsInCents = new float[startingPointsInHertz.length];
+			float[] binStartingPointsInCents = new float[startingPointsInHertz.length];
 			for (int i = 0; i < binStartingPointsInCents.length; i++) {
 				binStartingPointsInCents[i] = (float) PitchConverter
 						.hertzToAbsoluteCent(startingPointsInHertz[i]);
@@ -146,44 +140,32 @@ public class ConstantQLayer implements Layer, Runnable{
 			
 			int size = constantQ.getFFTlength();
 		
-			AudioDispatcher	adp = AudioDispatcherFactory.fromFile(audioFile, size,size-increment);
+			AudioDispatcher	adp = task.open(audioFile, size, size - increment);
 			final double constantQLag = size / adp.getFormat().getSampleRate() - binWith / 2.0;// in seconds
 			final TreeMap<Double, float[]> fe = new TreeMap<Double, float[]>();
 			
 			adp.addAudioProcessor(constantQ);
 			adp.addAudioProcessor(new AudioProcessor() {
 
-				public void processingFinished() {
-					float minValue = 5 / 1000000.0f;
-					for (float[] magnitudes : fe.values()) {
-						for (int i = 0; i < magnitudes.length; i++) {
-							magnitudes[i] = Math.max(minValue, magnitudes[i]);
-							magnitudes[i] = (float) Math.log1p(magnitudes[i]);
-							maxSpectralEnergy = Math.max(magnitudes[i],
-									maxSpectralEnergy);
-							minSpectralEnergy = Math.min(magnitudes[i],
-									minSpectralEnergy);
-						}
-					}
-					minSpectralEnergy = Math.abs(minSpectralEnergy);
-					ConstantQLayer.this.features = fe;
-				}
+				public void processingFinished() {}
 
-				public boolean process(AudioEvent audioEvent) {
-					fe.put(audioEvent.getTimeStamp() - constantQLag,
-							constantQ.getMagnitudes().clone());
+				public boolean process(AudioEvent event) {
+					float[] magnitudes = constantQ.getMagnitudes().clone();
+					for (int i = 0; i < magnitudes.length; i++) {
+						magnitudes[i] = (float) Math.log1p(Math.max(5e-6f, magnitudes[i]));
+					}
+					fe.put(event.getTimeStamp() - constantQLag, magnitudes);
 					return true;
 				}
 			});
-			new Thread(adp,"Constant Q Calculation").start();
-			
-		} catch (UnsupportedAudioFileException e) {
-			e.printStackTrace();
-		} catch (IOException e2){
-			e2.printStackTrace();
-		}
-		
-		
+			adp.run();
+			return () -> {
+				this.binWith = binWith;
+				this.binHeight = binHeight;
+				this.binStartingPointsInCents = binStartingPointsInCents;
+				features = fe;
+			};
+		});
 	}
 
 	@Override

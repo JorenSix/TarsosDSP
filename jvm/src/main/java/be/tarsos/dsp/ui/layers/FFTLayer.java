@@ -27,16 +27,12 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.io.File;
-import java.io.IOException;
 import java.util.Map;
 import java.util.TreeMap;
-
-import javax.sound.sampled.UnsupportedAudioFileException;
 
 import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
-import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.ui.Axis;
 import be.tarsos.dsp.ui.CoordinateSystem;
 import be.tarsos.dsp.ui.layers.TooltipLayer.TooltipTextGenerator;
@@ -44,8 +40,7 @@ import be.tarsos.dsp.util.PitchConverter;
 import be.tarsos.dsp.util.fft.FFT;
 import be.tarsos.dsp.util.fft.HammingWindow;
 
-
-public class FFTLayer implements Layer, TooltipTextGenerator {
+public class FFTLayer extends AnalysisLayer implements TooltipTextGenerator {
 	
 	private TreeMap<Double, FFTFrame> features;
 	private final CoordinateSystem cs; 
@@ -56,8 +51,6 @@ public class FFTLayer implements Layer, TooltipTextGenerator {
 	
 	private float binWith;// in seconds
 	
-	private float maxSpectralEnergy = 0;
-	private float minSpectralEnergy = 100000;
 	private float[] binStartingPointsInCents;
 	private float[] binHeightsInCents;
 
@@ -73,7 +66,7 @@ public class FFTLayer implements Layer, TooltipTextGenerator {
 		this.audioFile = audioFile;		
 		this.frameSize = frameSize;
 		this.overlap = overlap;		
-		initialise();
+
 	}
 
 	public void draw(Graphics2D graphics) {
@@ -247,18 +240,19 @@ public class FFTLayer implements Layer, TooltipTextGenerator {
 		
 	};
 
+	@Override void refresh() { initialise(); }
+
 	public void initialise() {
-		
-		try {
-			AudioDispatcher adp = AudioDispatcherFactory.fromFile(audioFile, frameSize,overlap);
+		submit(task -> {
+			AudioDispatcher adp = task.open(audioFile, frameSize, overlap);
 			final float sampleRate = adp.getFormat().getSampleRate();
 			final TreeMap<Double, FFTFrame> fe = new TreeMap<Double, FFTFrame>();
-			binWith = increment / sampleRate;
+			float binWith = increment / sampleRate;
 
 			final FFT fft = new FFT(frameSize,new HammingWindow());
 			
-			binStartingPointsInCents = new float[frameSize];
-			binHeightsInCents = new float[frameSize];
+			float[] binStartingPointsInCents = new float[frameSize];
+			float[] binHeightsInCents = new float[frameSize];
 			for (int i = 1; i < frameSize; i++) {
 				binStartingPointsInCents[i] = (float) PitchConverter.hertzToAbsoluteCent(fft.binToHz(i,sampleRate));
 				binHeightsInCents[i] = binStartingPointsInCents[i] - binStartingPointsInCents[i-1];
@@ -285,31 +279,27 @@ public class FFTLayer implements Layer, TooltipTextGenerator {
 					return true;
 				}
 				
-				public void processingFinished() {
-					float decay = 0.99f;
-					float ramp = 1.01f;
-					for (FFTFrame frame : fe.values()) {
-						
-						maxSpectralEnergy = Math.max(frame.calculateMaxMagnitude(), maxSpectralEnergy);
-						frame.setMaxMagnitude(maxSpectralEnergy);
-						
-						minSpectralEnergy = Math.min(frame.calculateMinMagnitude(), minSpectralEnergy);
-						frame.setMinMagnitude(minSpectralEnergy);
-						
-						maxSpectralEnergy = maxSpectralEnergy * decay;
-						minSpectralEnergy = minSpectralEnergy * ramp;
-					}
-					FFTLayer.this.features = fe;
-				}
+				public void processingFinished() {}
 			});
-			new Thread(adp,"Calculate FFT").start();
-			
-		} catch (UnsupportedAudioFileException e) {
-			e.printStackTrace();
-		} catch (IOException e2){
-			e2.printStackTrace();
-		}		
-		
+			adp.run();
+			float max = 0;
+			float min = Float.MAX_VALUE;
+			for (FFTFrame frame : fe.values()) {
+				if (task.isCancelled()) throw new InterruptedException();
+				max = Math.max(frame.calculateMaxMagnitude(), max);
+				min = Math.min(frame.calculateMinMagnitude(), min);
+				frame.setMaxMagnitude(max);
+				frame.setMinMagnitude(min);
+				max *= 0.99f;
+				min *= 1.01f;
+			}
+			return () -> {
+				this.binWith = binWith;
+				this.binStartingPointsInCents = binStartingPointsInCents;
+				this.binHeightsInCents = binHeightsInCents;
+				features = fe;
+			};
+		});
 	}
 
 	@Override
@@ -324,26 +314,14 @@ public class FFTLayer implements Layer, TooltipTextGenerator {
 			double timestampInSeconds = point.getX()/1000.0;
 			Map.Entry<Double,FFTFrame> ceilingEntry = features.ceilingEntry(timestampInSeconds);
 			Map.Entry<Double,FFTFrame> floorEntry = features.floorEntry(timestampInSeconds);
-			double diffToFloor = Math.abs(floorEntry.getKey() - timestampInSeconds);
-			double diffToCeil = Math.abs(floorEntry.getKey() - timestampInSeconds);
-			final Map.Entry<Double,FFTFrame> entry;
-			if(diffToCeil > diffToFloor){
-				entry = floorEntry;
-			}else{
-				entry = ceilingEntry; 
-			}
-			FFTFrame frame = entry.getValue();
-			int binIndex=0;
-			for(int i = 0 ; i < binStartingPointsInCents.length ; i++){
-				if(binStartingPointsInCents[i] > point.getY() && binIndex == 0){
-					binIndex = i-1;
-				}
-			}
+			if (floorEntry == null || ceilingEntry == null) return "";
+			double diffToFloor = timestampInSeconds - floorEntry.getKey();
+			double diffToCeil = ceilingEntry.getKey() - timestampInSeconds;
+			FFTFrame frame = (diffToCeil > diffToFloor ? floorEntry : ceilingEntry).getValue();
+			int binIndex = 0;
+			while (binIndex + 1 < frame.magnitudes.length &&
+					binStartingPointsInCents[binIndex + 1] <= point.getY()) binIndex++;
 			float frequency = frame.getFrequencyForBin(binIndex);
-			
-			
-			//double binSize = binStartingPointsInCents[binIndex+1] - binStartingPointsInCents[binIndex];
-			
 			tooltip = String.format("Bin: %d  Estimated Frequency: %.02fHz  Time: %.03fs  ",binIndex,frequency,timestampInSeconds);
 			
 		}

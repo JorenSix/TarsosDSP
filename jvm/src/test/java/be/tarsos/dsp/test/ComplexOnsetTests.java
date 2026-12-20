@@ -52,8 +52,8 @@ public class ComplexOnsetTests {
 
 	@Test
 	public void testOnsets() throws UnsupportedAudioFileException, IOException {
-		File audioFile = TestUtilities.onsetsAudioFile();
-		String contents = TestUtilities.readFileFromJar("NR45_expected_onsets_complex.txt");
+		File audioFile = RecordingFixtures.onsetsAudioFile();
+		String contents = RecordingFixtures.readFileFromJar("NR45_expected_onsets_complex.txt");
 		String[] onsetStrings = contents.split("\n");
 		final double[] expectedOnsets = new double[onsetStrings.length];
 		int i = 0;

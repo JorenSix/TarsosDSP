@@ -1,0 +1,30 @@
+// Shared by core, jvm and examples. No hardware or external executable by default.
+dependencies {
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+def manual = providers.gradleProperty('runManual').isPresent()
+test {
+    useJUnitPlatform {
+        excludeTags 'ffmpeg'
+        if (!manual) excludeTags 'manual'
+    }
+    if (!manual) systemProperty 'java.awt.headless', 'true'
+}
+
+tasks.register('ffmpegTest', Test) {
+    group = 'verification'
+    description = 'Run local media tests with an installed FFmpeg.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'ffmpeg'
+        excludeTags 'manual'
+    }
+    systemProperty 'java.awt.headless', 'true'
+    // Some modules have no tests requiring the external decoder.
+    failOnNoDiscoveredTests = false
+    // A replacement decoder on PATH must invalidate previous integration results.
+    outputs.upToDateWhen { false }
+}

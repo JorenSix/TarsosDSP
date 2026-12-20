@@ -21,23 +21,11 @@
 * 
 */
 
-
 package be.tarsos.dsp.test;
-
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.io.ByteArrayInputStream;
-
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.UnsupportedAudioFileException;
-
 import be.tarsos.dsp.AudioDispatcher;
-import be.tarsos.dsp.io.TarsosDSPAudioFloatConverter;
-import be.tarsos.dsp.io.TarsosDSPAudioFormat;
-import be.tarsos.dsp.io.jvm.JVMAudioInputStream;
 import be.tarsos.dsp.pitch.DTMF;
 import be.tarsos.dsp.pitch.Goertzel;
 import be.tarsos.dsp.pitch.Goertzel.FrequenciesDetectedHandler;
@@ -93,23 +81,13 @@ public class GoertzelTest {
 	
 	/**
 	 * Test detection of a simple sine wave (one frequency).
-	 * @throws LineUnavailableException
-	 * @throws UnsupportedAudioFileException
 	 */
 	@Test
-	public void testDetection() throws LineUnavailableException, UnsupportedAudioFileException{
+	public void testDetection(){
 		
 		final float[][] floatSinBuffers = {testAudioBufferSine(6000,10240),testAudioBufferSine(2000,10240),testAudioBufferSine(4000,10240)};
 		final float[] floatBuffer = appendBuffers(floatSinBuffers);
-		final TarsosDSPAudioFormat format = new TarsosDSPAudioFormat(44100, 16, 1, true, false);
-		final TarsosDSPAudioFloatConverter converter = TarsosDSPAudioFloatConverter.getConverter(format);
-		final byte[] byteBuffer = new byte[floatBuffer.length * format.getFrameSize()];
-		assertEquals(2, format.getFrameSize(),"Specified 16 bits so framesize should be 2.");
-		converter.toByteArray(floatBuffer, byteBuffer);
-		final ByteArrayInputStream bais = new ByteArrayInputStream(byteBuffer);
-		final AudioInputStream inputStream = new AudioInputStream(bais, JVMAudioInputStream.toAudioFormat(format),floatBuffer.length);
-		JVMAudioInputStream stream = new JVMAudioInputStream(inputStream);
-		final AudioDispatcher dispatcher = new AudioDispatcher(stream, 1024, 0);
+		final AudioDispatcher dispatcher = TestUtilities.dispatcher(floatBuffer, 1024);
 		
 		double[] frequencies = {6000,3000,5000,5800,6500};
 		
@@ -119,30 +97,19 @@ public class GoertzelTest {
 				assertEquals((int)frequencies[0],6000,"Should only detect 6000 Hz");
 			}
 		}));
-        //dispatcher.addAudioProcessor(new BlockingAudioPlayer(format,1024, 0));
         dispatcher.run();
 	}
 	
 	/**
 	 * Test detection of multiple frequencies.
-	 * @throws LineUnavailableException
-	 * @throws UnsupportedAudioFileException
 	 */
 	@Test
-	public void testDTMF() throws LineUnavailableException, UnsupportedAudioFileException{
+	public void testDTMF(){
 		
 		final float[][] floatSinBuffers = {DTMF.generateDTMFTone('1'),DTMF.generateDTMFTone('2'),DTMF.generateDTMFTone('3'),DTMF.generateDTMFTone('4'),DTMF.generateDTMFTone('5'),DTMF.generateDTMFTone('6'),DTMF.generateDTMFTone('7'),DTMF.generateDTMFTone('8'),DTMF.generateDTMFTone('9')};
 		final float[] floatBuffer = appendBuffers(floatSinBuffers);
 		final int stepSize = 512;
-		final AudioFormat format = new AudioFormat(44100, 16, 1, true, false);
-		final TarsosDSPAudioFloatConverter converter = TarsosDSPAudioFloatConverter.getConverter(JVMAudioInputStream.toTarsosDSPFormat(format));
-		final byte[] byteBuffer = new byte[floatBuffer.length * format.getFrameSize()];
-		assertEquals(2, format.getFrameSize(),"Specified 16 bits so framesize should be 2.");
-		converter.toByteArray(floatBuffer, byteBuffer);
-		final ByteArrayInputStream bais = new ByteArrayInputStream(byteBuffer);
-		final AudioInputStream inputStream = new AudioInputStream(bais, format,floatBuffer.length);
-		JVMAudioInputStream stream = new JVMAudioInputStream(inputStream);
-		final AudioDispatcher dispatcher = new AudioDispatcher(stream, stepSize, 0);
+		final AudioDispatcher dispatcher = TestUtilities.dispatcher(floatBuffer, stepSize);
 		final StringBuilder data = new StringBuilder();
 		dispatcher.addAudioProcessor(new Goertzel(44100, stepSize,
 				DTMF.DTMF_FREQUENCIES, new FrequenciesDetectedHandler() {
@@ -172,7 +139,6 @@ public class GoertzelTest {
 						}
 					}
 				}));
-		//dispatcher.addAudioProcessor(new BlockingAudioPlayer(format, stepSize, 0));
 		dispatcher.run();
 		assertEquals("123456789", data.toString(),"Decoded string should be 123456789");
 		assertEquals(9, data.length(),"Length should be 9");

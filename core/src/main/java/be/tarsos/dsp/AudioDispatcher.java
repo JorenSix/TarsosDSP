@@ -129,9 +129,13 @@ public class AudioDispatcher implements Runnable {
 
 	@Override
 	public void run() {
-		try (AutoCloseableInput input = this::closeInput; ProcessorChain processors = chain) {
-			dispatch(processors);
+		try (AutoCloseableInput input = this::closeInput) {
+			dispatch(chain);
+		} catch (RuntimeException | Error cause) {
+			chain.terminate(cause);
+			throw cause;
 		}
+		chain.close();
 	}
 
 	private void dispatch(ProcessorChain processors) {

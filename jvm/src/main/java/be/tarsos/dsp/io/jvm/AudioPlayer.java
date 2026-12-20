@@ -30,14 +30,13 @@ import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
 import be.tarsos.dsp.io.TarsosDSPAudioFormat;
 
-import java.util.logging.Logger;
 
 /**
  * This AudioProcessor can be used to sync events with sound. It uses a pattern
  * described in JavaFX Special Effects Taking Java RIA to the Extreme with
  * Animation, Multimedia, and Game Element Chapter 9 page 185: <blockquote><i>
- * The variable LineWavelet is the Java Sound object that actually makes the sound. The
- * write method on LineWavelet is interesting because it blocks until it is ready for
+ * The variable line is the Java Sound object that actually makes the sound. The
+ * write method on line is interesting because it blocks until it is ready for
  * more data. </i></blockquote> If this AudioProcessor chained with other
  * AudioProcessors the others should be able to operate in real time or process
  * the signal on a separate thread.
@@ -45,11 +44,10 @@ import java.util.logging.Logger;
  * @author Joren Six
  */
 public final class AudioPlayer implements AudioProcessor {
-	private final static Logger LOG =  Logger.getLogger(AudioPlayer.class.getName());
 	/**
-	 * The LineWavelet to send sound to. Is also used to keep everything in sync.
+	 * The line to send sound to. Is also used to keep everything in sync.
 	 */
-	private SourceDataLine line;
+	private final SourceDataLine line;
 
 	
 	private final AudioFormat format;
@@ -60,20 +58,27 @@ public final class AudioPlayer implements AudioProcessor {
 	 * @param format
 	 *            The AudioFormat of the buffer.
 	 * @throws LineUnavailableException
-	 *             If no output LineWavelet is available.
+	 *             If no output line is available.
 	 */
 	public AudioPlayer(final AudioFormat format)	throws LineUnavailableException {
 		this(format,1024);
 	}
 	
 	public AudioPlayer(final AudioFormat format, int bufferSize) throws LineUnavailableException {
-		final DataLine.Info info = new DataLine.Info(SourceDataLine.class,format,bufferSize);
-		LOG.info("Opening data line" +info.toString());
-		this.format = format;
-		line = (SourceDataLine) AudioSystem.getLine(info);
+		this(format, bufferSize, AudioSystem.getSourceDataLine(format));
+	}
 
-		line.open(format,bufferSize*2);
-		line.start();
+	AudioPlayer(AudioFormat format, int bufferSize, SourceDataLine output) throws LineUnavailableException {
+		this.format = format;
+		line = output;
+		try {
+			if (bufferSize <= 0) throw new IllegalArgumentException("Expected positive buffer size");
+			line.open(format, Math.multiplyExact(bufferSize, format.getFrameSize()));
+			line.start();
+		} catch (LineUnavailableException | RuntimeException | Error cause) {
+			try { line.close(); } catch (RuntimeException close) { cause.addSuppressed(close); }
+			throw cause;
+		}
 	}
 	
 	public AudioPlayer(final TarsosDSPAudioFormat format, int bufferSize) throws LineUnavailableException {
@@ -89,39 +94,25 @@ public final class AudioPlayer implements AudioProcessor {
 	
 	@Override
 	public boolean process(AudioEvent audioEvent) {
-		int byteOverlap = audioEvent.getOverlap() * format.getFrameSize();
-		int byteStepSize = audioEvent.getBufferSize() * format.getFrameSize() - byteOverlap;
-		if(audioEvent.getTimeStamp() == 0){
-			byteOverlap = 0;
-			byteStepSize = audioEvent.getBufferSize() * format.getFrameSize();
-		}
-		// overlap in samples * nr of bytes / sample = bytes overlap
-		
-		/*
-		if(byteStepSize < line.available()){
-			System.out.println(line.available() + " Will not block " + line.getMicrosecondPosition());
-		}else {
-			System.out.println("Will block " + line.getMicrosecondPosition());
-		}
-		*/
-		
-		int bytesWritten = line.write(audioEvent.getByteBuffer(), byteOverlap, byteStepSize);
-		if(bytesWritten != byteStepSize){
-			System.err.println(String.format("Expected to write %d bytes but only wrote %d bytes",byteStepSize,bytesWritten));
+		int offset = audioEvent.getOverlap() * format.getFrameSize();
+		byte[] bytes = audioEvent.getByteBuffer();
+		int end = audioEvent.getBufferSize() * format.getFrameSize();
+		while (offset < end) {
+			int written = line.write(bytes, offset, end - offset);
+			if (written <= 0) {
+				if (!line.isOpen()) return false;
+				throw new IllegalStateException("Audio output made no progress");
+			}
+			offset += written;
 		}
 		return true;
 	}
-	
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see be.tarsos.util.RealTimeAudioProcessor.AudioProcessor#
-	 * processingFinished()
-	 */
+
+	@Override
 	public void processingFinished() {
-		// cleanup
-		line.drain();//drain takes too long..
-		line.stop();
-		line.close();
+		try (SourceDataLine output = line) {
+			try { output.drain(); }
+			finally { output.stop(); }
+		}
 	}
 }

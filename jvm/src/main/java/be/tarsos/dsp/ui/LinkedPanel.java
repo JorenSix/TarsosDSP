@@ -37,13 +37,15 @@ import java.util.List;
 import javax.swing.JPanel;
 
 import be.tarsos.dsp.ui.layers.Layer;
+import be.tarsos.dsp.ui.layers.ManagedLayer;
 
 
 public class LinkedPanel extends JPanel {
 
 	private static final long serialVersionUID = -5055686566048886896L;
 	
-	private List<Layer> layers;
+	private final List<Layer> layers;
+	private boolean suspended;
 	private final ViewPort viewPort;
 	private CoordinateSystem cs;
 
@@ -90,7 +92,14 @@ public class LinkedPanel extends JPanel {
 	}
 
 	public void addLayer(Layer l) {
-		this.layers.add(l);		
+		if (layers.contains(l)) return;
+		layers.add(l);
+		if (!suspended) attach(l);
+		repaint();
+	}
+
+	private void attach(Layer l) {
+		if (l instanceof ManagedLayer) ((ManagedLayer) l).attach(this);
 		if(l instanceof MouseMotionListener){
 			this.addMouseMotionListener((MouseMotionListener) l);
 		}
@@ -129,16 +138,42 @@ public class LinkedPanel extends JPanel {
 	public void paintComponent(final Graphics g) {
 		super.paintComponent(g);
 		final Graphics2D graphics = (Graphics2D) g.create();
-		graphics.setTransform(this.updateTransform(graphics.getTransform()));
-		if (!layers.isEmpty()) {
+		try {
+			graphics.setTransform(this.updateTransform(graphics.getTransform()));
 			for (Layer layer : layers) {
 				layer.draw(graphics);
 			}
+		} finally {
+			graphics.dispose();
 		}
 	}
 	
 	public void removeLayer(Layer layer) {
-		layers.remove(layer);
+		if (!layers.remove(layer)) return;
+		if (!suspended) detach(layer);
+		repaint();
+	}
+
+	@Override
+	public void removeNotify() {
+		if (!suspended) {
+			suspended = true;
+			for (Layer layer : layers) detach(layer);
+		}
+		super.removeNotify();
+	}
+
+	@Override
+	public void addNotify() {
+		if (suspended) {
+			suspended = false;
+			for (Layer layer : layers) attach(layer);
+		}
+		super.addNotify();
+	}
+
+	private void detach(Layer layer) {
+		if (layer instanceof ManagedLayer) ((ManagedLayer) layer).detach();
 		if(layer instanceof MouseMotionListener){
 			this.removeMouseMotionListener((MouseMotionListener) layer);
 		}

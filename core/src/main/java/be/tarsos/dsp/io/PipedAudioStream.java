@@ -23,72 +23,39 @@
 
 package be.tarsos.dsp.io;
 
-import java.io.InputStream;
-
 import be.tarsos.dsp.util.AudioResourceUtils;
+import java.io.InputStream;
+import java.util.Objects;
 
-
-/**
- * An audio file can be used to convert and read from. It uses libAV to convert
- * about any audio format to a one channel PCM stream of a chosen sample rate. There is 
- * support for movie files as well, the first audio channel is then used as input.
- * The resource is either a local file or a type of stream supported by libAV (e.g. HTTP streams);
- * 
- * For a list of audio decoders the following command is practical:
- * <pre>
-avconv -decoders | grep -E "^A" | sort
- 
-
-A... 8svx_exp             8SVX exponential
-A... 8svx_fib             8SVX fibonacci
-A... aac                  AAC (Advanced Audio Coding)
-A... aac_latm             AAC LATM (Advanced Audio Coding LATM syntax)
-...
- * </pre>
- */
+/** Mono PCM decoded by FFmpeg or an application-supplied decoder. */
 public class PipedAudioStream {
-	
-	//private final static Logger LOG = Logger.getLogger(PipedAudioStream.class.getName());
-	
-	private final String resource;
-	private static PipeDecoder pipeDecoder = new PipeDecoder();
-	
-	public static void setDecoder(PipeDecoder decoder){
-		pipeDecoder = decoder;
-	}
-	
-	private final PipeDecoder decoder;
-	public PipedAudioStream(String resource){
-		this.resource = AudioResourceUtils.sanitizeResource(resource);
-		decoder = pipeDecoder;
-	}
-	
-	/**
-	 * Return a one channel, signed PCM stream of audio of a defined sample rate. 
-	 * @param targetSampleRate The target sample stream.
-	 * @param startTimeOffset The start time offset.
-	 * @return An audio stream which can be used to read samples from.
-	 */
-	public TarsosDSPAudioInputStream getMonoStream(int targetSampleRate,double startTimeOffset){
-		return getMonoStream(targetSampleRate, startTimeOffset,-1);
-	}
-	
-	private TarsosDSPAudioFormat getTargetFormat(int targetSampleRate){
-		return new TarsosDSPAudioFormat(targetSampleRate, 16, 1, true, false);
-	}
+    private static volatile PipeDecoder defaultDecoder;
+    private final String resource;
+    private final PipeDecoder decoder;
 
+    /** Set the default for future streams. Null restores PATH lookup. */
+    public static void setDecoder(PipeDecoder decoder) {
+        defaultDecoder = decoder;
+    }
 
-	/**
-	 * Return a one channel, signed PCM stream of audio of a defined sample rate. 
-	 * @param targetSampleRate The target sample stream.
-	 * @param startTimeOffset The start time offset.
-	 * @param numberOfSeconds the number of seconds to pipe. If negative the stream is processed until end of stream.
-	 * @return An audio stream which can be used to read samples from.
-	 */
-	public TarsosDSPAudioInputStream getMonoStream(int targetSampleRate, double startTimeOffset,
-			double numberOfSeconds) {
-		InputStream stream = null;
-		stream = decoder.getDecodedStream(resource, targetSampleRate,startTimeOffset,numberOfSeconds);
-		return new UniversalAudioInputStream(stream, getTargetFormat(targetSampleRate));
-	}
+    public PipedAudioStream(String resource) {
+        this(resource, defaultDecoder);
+    }
+
+    /** An explicit decoder takes precedence over the application default. */
+    public PipedAudioStream(String resource, PipeDecoder decoder) {
+        this.resource = Objects.requireNonNull(resource);
+        this.decoder = decoder == null ? new PipeDecoder() : decoder;
+    }
+
+    public TarsosDSPAudioInputStream getMonoStream(int sampleRate, double offset) {
+        return getMonoStream(sampleRate, offset, -1);
+    }
+
+    /** Offset and duration are in seconds. A nonpositive duration reads to EOF. */
+    public TarsosDSPAudioInputStream getMonoStream(int sampleRate, double offset, double duration) {
+        String input = AudioResourceUtils.sanitizeResource(resource);
+        InputStream stream = decoder.getDecodedStream(input, sampleRate, offset, duration);
+        return new UniversalAudioInputStream(stream, PipeDecoder.getTargetAudioFormat(sampleRate));
+    }
 }

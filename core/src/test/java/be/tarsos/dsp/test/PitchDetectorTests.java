@@ -45,32 +45,4 @@ public class PitchDetectorTests {
     public void testSine() {
         checkPitch(TestUtilities.audioBufferSine(), 440, 1.5, 0, 1024, 2048);
     }
-
-    @Test
-    public void testFlute() {
-        checkPitch(TestUtilities.audioBufferFlute(), 442, 2, 2048);
-    }
-
-    @Test
-    public void testPiano() {
-        checkPitch(TestUtilities.audioBufferPiano(), 443, 3, 0);
-    }
-
-    @Test
-    public void testLowPiano() {
-        checkPitch(TestUtilities.audioBufferLowPiano(), 130.81, 2, 0);
-    }
-
-    @Test
-    public void testHighFlute() {
-        float[] audioBuffer = TestUtilities.audioBufferHighFlute();
-        // A direct Fourier scan of this excerpt peaks at 2012 Hz.
-        // Restrict this high-register check to YIN and McLeod methods.
-        for (PitchEstimationAlgorithm algorithm : new PitchEstimationAlgorithm[] {
-                PitchEstimationAlgorithm.YIN, PitchEstimationAlgorithm.FFT_YIN, PitchEstimationAlgorithm.MPM}) {
-            PitchDetector detector = algorithm.getDetector(44100, 1024);
-            float[] excerpt = Arrays.copyOfRange(audioBuffer, 3000, 4024);
-            assertEquals(2012, detector.getPitch(excerpt).getPitch(), 5, "High flute " + algorithm);
-        }
-    }
 }

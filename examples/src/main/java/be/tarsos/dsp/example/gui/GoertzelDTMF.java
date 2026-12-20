@@ -43,7 +43,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import javax.swing.border.TitledBorder;
 
 import be.tarsos.dsp.AudioDispatcher;
@@ -103,10 +102,12 @@ public class GoertzelDTMF extends JFrame implements ActionListener{
 						colIndex = i-4;
 				}
 				if(rowIndex>=0 && colIndex>=0){
-					detectedChar.setText(""+DTMF.DTMF_CHARACTERS[rowIndex][colIndex]);
-					for (int i = 0; i < allPowers.length; i++) {
-						powerBars[i].setValue((int) allPowers[i]);
-					}
+					String symbol = String.valueOf(DTMF.DTMF_CHARACTERS[rowIndex][colIndex]);
+					double[] levels = allPowers.clone();
+					javax.swing.SwingUtilities.invokeLater(() -> {
+						detectedChar.setText(symbol);
+						for (int i = 0; i < levels.length; i++) powerBars[i].setValue((int) levels[i]);
+					});
 				}
 			}
 		}
@@ -118,8 +119,7 @@ public class GoertzelDTMF extends JFrame implements ActionListener{
 	public GoertzelDTMF(){
 		this.getContentPane().setLayout(new BorderLayout(5,3));
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-		this.setLocationRelativeTo(null);
-		this.setTitle("Goertzel");
+		this.setTitle("Goertzel DTMF");
 		
 		JPanel detectionPanel = new JPanel(new GridLayout(DTMF.DTMF_FREQUENCIES.length,2,5,3));
 		powerBars = new JProgressBar[DTMF.DTMF_FREQUENCIES.length];
@@ -129,7 +129,7 @@ public class GoertzelDTMF extends JFrame implements ActionListener{
 			detectionPanel.add(powerBars[i]);
 			powerBars[i].setValue(-30);
 		}
-		detectionPanel.setBorder(new TitledBorder("Detected Powers"));
+		detectionPanel.setBorder(new TitledBorder("Tone power"));
 		
 		JPanel labelPanel = new JPanel(new BorderLayout());
 		labelPanel.add(detectionPanel,BorderLayout.NORTH);
@@ -137,16 +137,16 @@ public class GoertzelDTMF extends JFrame implements ActionListener{
 		detectedChar.setBorder(new TitledBorder("Detected character"));
 		detectedChar.setHorizontalAlignment(JLabel.CENTER);
 		
-		Font f = new Font("Police", Font.PLAIN, 20);
+		Font f = new Font(Font.MONOSPACED, Font.BOLD, 28);
 		detectedChar.setFont(f);
 		
 		labelPanel.add(detectedChar,BorderLayout.CENTER);
 		
-		JPanel dailPad = new JPanel(new GridLayout(4,4));
-		dailPad.setBorder(new TitledBorder("DailPad"));
+		JPanel dailPad = new JPanel(new GridLayout(4,4,5,5));
+		dailPad.setBorder(new TitledBorder("Dial pad"));
 		for(int row = 0 ; row < DTMF.DTMF_CHARACTERS.length ; row++){
 			for(int col = 0 ; col < DTMF.DTMF_CHARACTERS[row].length ; col++){
-				JButton numberButton = new JButton(DTMF.DTMF_CHARACTERS[row][col]+"");
+				JButton numberButton = DemoStyle.button(DTMF.DTMF_CHARACTERS[row][col]+"");
 				numberButton.addActionListener(this);
 				numberButton.addKeyListener(keyAdapter);
 				dailPad.add(numberButton);
@@ -160,19 +160,7 @@ public class GoertzelDTMF extends JFrame implements ActionListener{
 	}
 
 	public static void main(String...strings){
-		Runnable r = () -> {
-			try {
-				UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-			} catch (Exception e) {
-				//ignore failure to set default look & feel;
-			}
-			JFrame frame = new GoertzelDTMF();
-			frame.pack();
-			frame.setSize(200,420);
-			frame.setVisible(true);
-			frame.setDefaultCloseOperation(EXIT_ON_CLOSE);
-		};
-		new Thread(r).start();
+		DemoStyle.open(GoertzelDTMF::new, 410, 540);
 	}
 
 	@Override
@@ -222,7 +210,7 @@ public class GoertzelDTMF extends JFrame implements ActionListener{
 
 		@Override
 		public String description(){
-			return "Generate DTMF tones and detect the tones with the Goertzel algorithm.";
+			return "Play a keypad tone and see its two frequencies.";
 		}
 
 		@Override

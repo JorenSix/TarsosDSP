@@ -177,7 +177,7 @@ public class WaveHeader {
         int byteRate = readInt(in);
         short blockAlign = readShort(in);
         mBitsPerSample = readShort(in);
-        if (byteRate != mNumChannels * mSampleRate * mBitsPerSample / 8) {
+        if (byteRate != (int) ((long) mNumChannels * mSampleRate * mBitsPerSample / 8)) {
             throw new IOException("fmt.ByteRate field inconsistent");
         }
         if (blockAlign != mNumChannels * mBitsPerSample / 8) {
@@ -214,7 +214,7 @@ public class WaveHeader {
     public int write(OutputStream out) throws IOException {
         /* RIFF header */
         writeId(out, "RIFF");
-        writeInt(out, 36 + mNumBytes);
+        writeInt(out, 36 + mNumBytes + (mNumBytes & 1));
         writeId(out, "WAVE");
 
         /* fmt chunk */
@@ -223,7 +223,7 @@ public class WaveHeader {
         writeShort(out, mFormat);
         writeShort(out, mNumChannels);
         writeInt(out, mSampleRate);
-        writeInt(out, mNumChannels * mSampleRate * mBitsPerSample / 8);
+        writeInt(out, (int) ((long) mNumChannels * mSampleRate * mBitsPerSample / 8));
         writeShort(out, (short)(mNumChannels * mBitsPerSample / 8));
         writeShort(out, mBitsPerSample);
 

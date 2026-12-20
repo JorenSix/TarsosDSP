@@ -21,26 +21,12 @@
 * 
 */
 
-
 package be.tarsos.dsp.test;
-
-
-
-import java.io.ByteArrayInputStream;
-
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.UnsupportedAudioFileException;
-
 
 import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
 import be.tarsos.dsp.SilenceDetector;
-import be.tarsos.dsp.io.TarsosDSPAudioFloatConverter;
-import be.tarsos.dsp.io.jvm.AudioPlayer;
-import be.tarsos.dsp.io.jvm.JVMAudioInputStream;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -59,18 +45,7 @@ public class SilenceTest {
 			floatBuffer[i]=floatSinBuffer[i-floatSilenceBuffer.length];
 		}
 
-		final AudioFormat format = new AudioFormat(44100, 16, 1, true, false);
-		final TarsosDSPAudioFloatConverter converter = TarsosDSPAudioFloatConverter
-				.getConverter(JVMAudioInputStream.toTarsosDSPFormat(format));
-		final byte[] byteBuffer = new byte[floatBuffer.length
-				* format.getFrameSize()];
-		converter.toByteArray(floatBuffer, byteBuffer);
-		final ByteArrayInputStream bais = new ByteArrayInputStream(byteBuffer);
-		final AudioInputStream inputStream = new AudioInputStream(bais, format,
-				floatBuffer.length);
-		JVMAudioInputStream stream = new JVMAudioInputStream(inputStream);
-		final AudioDispatcher dispatcher = new AudioDispatcher(stream,
-				512, 0);
+		final AudioDispatcher dispatcher = TestUtilities.dispatcher(floatBuffer, 512);
 		final Double[] startTime = {556.};
 		//stops on silence
 		final SilenceDetector detector = new SilenceDetector(-50,true);
