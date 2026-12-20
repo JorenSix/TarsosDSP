@@ -68,28 +68,35 @@ public class FFT {
 	}
 
 	/**
-	 * Computes forward DFT.
-	 * 
-	 * @param data
-	 *            data to transform.
+	 * Computes the real DFT in place, leaving any trailing elements unchanged.
+	 * @param data the first {@code fftSize} elements contain real samples
+	 * @throws IllegalArgumentException if fewer than {@code fftSize} samples are supplied
 	 */
 	public void forwardTransform(final float[] data) {
-		if(windowFunction!=null){
-			for(int i = 0 ; i < data.length ; i++){
-				data[i] = data[i] * window[i];
+		if (data.length < fftSize) {
+			throw new IllegalArgumentException("Expected at least " + fftSize + " real samples");
+		}
+		if (window != null) {
+			for (int i = 0; i < fftSize; i++) {
+				data[i] *= window[i];
 			}
-			//windowFunction.apply(data);
 		}
 		fft.realForward(data);
 	}
 
 	/**
-	 * do a complex forward transform
-	 * @param data do a complex forward transform on these complex numbers
+	 * Computes the complex DFT in place, leaving any trailing elements unchanged.
+	 * Both components of each sample receive the same window coefficient.
+	 * @param data the first {@code 2 * fftSize} elements contain interleaved
+	 *             real and imaginary components, real first
+	 * @throws IllegalArgumentException if fewer than {@code fftSize} pairs are supplied
 	 */
 	public void complexForwardTransform(final float[] data) {
-		if(windowFunction!=null){
-			for(int i = 0; i < fftSize; i++){
+		if (data.length / 2 < fftSize) {
+			throw new IllegalArgumentException("Expected at least " + fftSize + " complex sample pairs");
+		}
+		if (window != null) {
+			for (int i = 0; i < fftSize; i++) {
 				data[2*i] *= window[i];
 				data[2*i+1] *= window[i];
 			}
