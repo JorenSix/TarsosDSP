@@ -23,369 +23,104 @@
 
 package be.tarsos.dsp.io;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.ByteOrder;
-import java.util.logging.Logger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 import be.tarsos.dsp.util.FFMPEGDownloader;
+import java.io.*;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.regex.*;
 
-/**
- * <p>
- * Decode audio files to PCM, mono, 16bits per sample, at any sample rate using
- * an external program. By default ffmpeg is used. Other
- * command Line  programs that are able to decode audio and pipe binary PCM
- * samples to STDOUT are possible as well (avconv, mplayer). 
- * To install ffmpeg on Debian: <code>apt-get install ffmpeg</code>.
- * </p>
- * <p>
- * This adds support for a lot of audio formats and video container formats with
- * relatively little effort. Depending on the program used also http streams,
- * rtpm streams, ... are supported as well.
- * </p>
- * <p>
- * To see which audio decoders are supported, check
- * </p>
- * <code>ffmpeg -decoders | grep -E "^A" | sort
-avconv version 9.8, Copyright (c) 2000-2013 the Libav developers
-  built on Aug 26 2013 09:52:20 with gcc 4.4.3 (Ubuntu 4.4.3-4ubuntu5.1)
-A... 8svx_exp             8SVX exponential
-A... 8svx_fib             8SVX fibonacci
-A... aac                  AAC (Advanced Audio Coding)
-A... aac_latm             AAC LATM (Advanced Audio Coding LATM syntax)
-A... ac3                  ATSC A/52A (AC-3)
-A... adpcm_4xm            ADPCM 4X Movie
-...
-</code>
- * 
- * @author Joren Six
- */
+/** Decodes audio as mono signed 16-bit little-endian PCM. Install ffmpeg on PATH
+ * or supply its executable with {@link #forExecutable(Path)}. */
 public class PipeDecoder {
-	
-	private final static Logger LOG = Logger.getLogger(PipeDecoder.class.getName());
-	private final String pipeEnvironment;
-	private final String pipeArgument;
-	private final String pipeCommand;
-	private final int pipeBuffer;
+    private final String executable;
+    private final String[] legacy;
+    private final int bufferSize;
 
-	private boolean printErrorstream = false;
+    public PipeDecoder() {
+        this(null, null, 10000);
+    }
 
-	private String decoderBinaryAbsolutePath;
-	
-	public PipeDecoder(){
-		pipeBuffer = 10000;
+    private PipeDecoder(String executable, String[] legacy, int bufferSize) {
+        if (bufferSize <= 0) throw new IllegalArgumentException("Expected a positive pipe buffer size");
+        this.executable = executable;
+        this.legacy = legacy;
+        this.bufferSize = bufferSize;
+    }
 
-		//Use sensible defaults depending on the platform
-		if(System.getProperty("os.name").indexOf("indows") > 0 ){
-			pipeEnvironment = "cmd.exe";
-			pipeArgument = "/C";
-		}else if(new File("/bin/bash").exists()){
-			pipeEnvironment = "/bin/bash";
-			pipeArgument = "-c";
-		}else if (new File("/system/bin/sh").exists()){
-			//probably we are on android here
-			pipeEnvironment = "/system/bin/sh";
-			pipeArgument = "-c";
-		}else{
-			LOG.severe("Coud not find a command line environment (cmd.exe or /bin/bash)");
-			throw new Error("Decoding via a pipe will not work: Coud not find a command line environment (cmd.exe or /bin/bash)");
-		}
-		
-		String path = System.getenv("PATH");
-		String arguments = " -ss %input_seeking%  %number_of_seconds% -i \"%resource%\" -vn -ar %sample_rate% -ac %channels% -sample_fmt s16 -f s16le pipe:1";
-		if(isAvailable("ffmpeg")){
-			LOG.info("found ffmpeg on the path (" + path + "). Will use ffmpeg for decoding media files.");
-			pipeCommand = "ffmpeg" + arguments;	
-		} else {
-			if(isAndroid()) {
-				String tempDirectory = System.getProperty("java.io.tmpdir");
-				printErrorstream=true;
-				File f = new File(tempDirectory, "ffmpeg");
-				if (f.exists() && f.length() > 1000000 && f.canExecute()) {
-					decoderBinaryAbsolutePath = f.getAbsolutePath();
-				} else {
-					LOG.severe("Could not find an ffmpeg binary for your Android system. Did you forget calling: 'new AndroidFFMPEGLocator(this);' ?");
-					LOG.severe("Tried to unpack a statically compiled ffmpeg binary for your architecture to: " + f.getAbsolutePath());
-				}
-			}else{
-				LOG.warning("Dit not find ffmpeg or avconv on your path(" + path + "), will try to download it automatically.");
-				FFMPEGDownloader downloader = new FFMPEGDownloader();
-				decoderBinaryAbsolutePath = downloader.ffmpegBinary();
-				if(decoderBinaryAbsolutePath==null){
-					LOG.severe("Could not download an ffmpeg binary automatically for your system.");
-				}
-			}
-			if(decoderBinaryAbsolutePath == null){
-				pipeCommand = "false";
-				throw new Error("Decoding via a pipe will not work: Could not find an ffmpeg binary for your system");
-			}else{
-				pipeCommand = '"' + decoderBinaryAbsolutePath + '"' + arguments;
-			}
-		}
-	}
-	
-	private boolean isAvailable(String command){
-		try{
-			Runtime.getRuntime().exec(command + " -version");
-			return true;
-		}catch (Exception e){
-			return false;
-		}	
-	}
-	
-	public PipeDecoder(String pipeEnvironment,String pipeArgument,String pipeCommand,String pipeLogFile,int pipeBuffer){
-		this.pipeEnvironment = pipeEnvironment;
-		this.pipeArgument = pipeArgument;
-		this.pipeCommand = pipeCommand;
-		this.pipeBuffer = pipeBuffer;
-	}
+    /** Select a specific executable. A bad path never falls back to PATH. */
+    public static PipeDecoder forExecutable(Path path) {
+        File file = path.toAbsolutePath().toFile();
+        if (!file.isFile() || !file.canExecute())
+            throw new IllegalArgumentException("Expected an executable FFmpeg file at " + file);
+        return new PipeDecoder(file.getPath(), null, 10000);
+    }
 
-	
-	public InputStream getDecodedStream(final String resource,final int targetSampleRate,final double timeOffset, double numberOfSeconds) {
-		
-		try {
-			String command = pipeCommand;
-			command = command.replace("%input_seeking%",String.valueOf(timeOffset));
-			//defines the number of seconds to process
-			// -t 10.000 e.g. specifies to process ten seconds 
-			// from the specified time offset (which is often zero).
-			if(numberOfSeconds>0){
-				command = command.replace("%number_of_seconds%","-t " + String.valueOf(numberOfSeconds));
-			} else {
-				command = command.replace("%number_of_seconds%","");
-			}
-			command = command.replace("%resource%", resource);
-			command = command.replace("%sample_rate%", String.valueOf(targetSampleRate));
-			command = command.replace("%channels%","1");
-			
-			ProcessBuilder pb;
-			pb= new ProcessBuilder(pipeEnvironment, pipeArgument , command);
+    /** Legacy shell template. Use only with trusted commands and trusted resources. */
+    public PipeDecoder(String pipeEnvironment, String pipeArgument, String pipeCommand,
+                       String pipeLogFile, int pipeBuffer) {
+        this(null, new String[]{pipeEnvironment, pipeArgument, pipeCommand}, pipeBuffer);
+    }
 
-			LOG.info("Starting piped decoding process for " + resource);
-			LOG.info(" with command: " + command);
-			final Process process = pb.start();
-			
-			final InputStream stdOut = new BufferedInputStream(process.getInputStream(), pipeBuffer){
-				@Override
-				public void close() throws IOException{
-					super.close();
-					// try to destroy the ffmpeg command after close
-					process.destroy();
-				}
-			};
+    @SuppressWarnings("deprecation")
+    private String binary() {
+        if (executable != null) return executable;
+        String installed = new FFMPEGDownloader().ffmpegBinary();
+        if (installed == null)
+            throw new IllegalStateException("Install ffmpeg on PATH or configure PipeDecoder.forExecutable(path)");
+        return installed;
+    }
 
-			if(printErrorstream) {
-				//print to log if requested
-				new ErrorStreamGobbler(process.getErrorStream(),LOG).start();
-			}else{
-				//makes sure the error stream is handled
-				//fix by SalomonBrys
-				//see https://github.com/JorenSix/TarsosDSP/pull/212
-				new ErrorStreamIgnorer(process.getErrorStream()).start();
-			}
-			
-			new Thread(new Runnable(){
-				@Override
-				public void run() {
-					try {
-						process.waitFor();
-						LOG.info("Finished piped decoding process");
-					} catch (InterruptedException e) {
-						LOG.severe("Interrupted while waiting for decoding sub process exit.");
-						e.printStackTrace();
-					}
-				}},"Decoding Pipe").start();
-			return stdOut;
-		} catch (IOException e) {
-			LOG.warning("IO exception while decoding audio via sub process." + e.getMessage() );
-			e.printStackTrace();
-		}
-		return null;
-	}
-	
-	public double getDuration(final String resource) {
-		double duration = -1;
-		try {
-			//use " for windows compatibility!
-			String command = "ffmpeg -i \"%resource%\"";
-			
-			command = command.replace("%resource%", resource);
-					
-			ProcessBuilder pb;
-			pb = new ProcessBuilder(pipeEnvironment, pipeArgument , command);
+    List<String> command(String resource, int rate, double offset, double duration) {
+        if (resource == null || resource.isBlank() || rate <= 0 || !Double.isFinite(offset)
+                || offset < 0 || !Double.isFinite(duration))
+            throw new IllegalArgumentException("Invalid decoder input, sample rate, offset or duration");
+        if (legacy != null) {
+            String command = legacy[2].replace("%input_seeking%", Double.toString(offset))
+                    .replace("%number_of_seconds%", duration > 0 ? "-t " + duration : "")
+                    .replace("%sample_rate%", Integer.toString(rate))
+                    .replace("%channels%", "1").replace("%resource%", resource);
+            return List.of(legacy[0], legacy[1], command);
+        }
+        List<String> args = new ArrayList<>(List.of(binary(), "-nostdin", "-v", "error",
+                "-ss", Double.toString(offset)));
+        if (duration > 0) Collections.addAll(args, "-t", Double.toString(duration));
+        Collections.addAll(args, "-i", resource, "-vn", "-ar", Integer.toString(rate),
+                "-ac", "1", "-f", "s16le", "pipe:1");
+        return args;
+    }
 
-			LOG.info("Starting duration command for " + resource);
-			LOG.fine(" with command: " + command);
-			final Process process = pb.start();
-			
-			final InputStream stdOut = new BufferedInputStream(process.getInputStream(), pipeBuffer){
-				@Override
-				public void close() throws IOException{
-					super.close();
-					// try to destroy the ffmpeg command after close
-					process.destroy();
-				}
-			};
-			
-			ErrorStreamStringGlobber essg = new ErrorStreamStringGlobber(process.getErrorStream());
-			essg.start();
-			
-			new Thread(new Runnable(){
-				@Override
-				public void run() {
-					try {
-						process.waitFor();
-						LOG.info("Finished piped decoding process");
-					} catch (InterruptedException e) {
-						LOG.severe("Interrupted while waiting for decoding sub process exit.");
-						e.printStackTrace();
-					}
-				}},"Decoding Pipe").run();
-			
-			String stdError = essg.getErrorStreamAsString();
-			Pattern regex = Pattern.compile(".*\\s.*Duration:\\s+(\\d\\d):(\\d\\d):(\\d\\d)\\.(\\d\\d), .*", Pattern.DOTALL | Pattern.MULTILINE);
-			Matcher regexMatcher = regex.matcher(stdError);
-			if (regexMatcher.find()) {
-				duration = Integer.valueOf(regexMatcher.group(1)) * 3600+ 
-				Integer.valueOf(regexMatcher.group(2)) * 60+
-				Integer.valueOf(regexMatcher.group(3)) * 1 +
-				 Double.valueOf("." + regexMatcher.group(4) );
-			}
-		} catch (IOException e) {
-			LOG.warning("IO exception while decoding audio via sub process." + e.getMessage() );
-			e.printStackTrace();
-		}
-		return duration;
-	}
+    public InputStream getDecodedStream(String resource, int rate, double offset, double duration) {
+        try {
+            return new DecoderStream(new ProcessBuilder(command(resource, rate, offset, duration)).start(),
+                    bufferSize, resource);
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Cannot start audio decoder", ex);
+        }
+    }
 
-	public void printBinaryInfo(){
-		try {
-			Process p = Runtime.getRuntime().exec(decoderBinaryAbsolutePath);
-			BufferedReader input = new BufferedReader(new InputStreamReader(p.getErrorStream()));
-			String line = null;
-			while ((line = input.readLine()) != null) {
-				System.out.println(line);
-			}
-			input.close();
-			//int exitVal = 
-			p.waitFor();
-		} catch (InterruptedException e) {
-			e.printStackTrace();
-		} catch (IOException e) {
-			e.printStackTrace();
-		}
-	}
-	
-	/**
-	 * Constructs the target audio format. The audio format is one channel
-	 * signed PCM of a given sample rate.
-	 * 
-	 * @param targetSampleRate
-	 *            The sample rate to convert to.
-	 * @return The audio format after conversion.
-	 */
-	public static TarsosDSPAudioFormat getTargetAudioFormat(int targetSampleRate) {
-		TarsosDSPAudioFormat audioFormat = new TarsosDSPAudioFormat(TarsosDSPAudioFormat.Encoding.PCM_SIGNED, 
-	        		targetSampleRate, 
-	        		2 * 8, 
-	        		1, 
-	        		2 * 1, 
-	        		targetSampleRate, 
-	                ByteOrder.BIG_ENDIAN.equals(ByteOrder.nativeOrder()));
-		 return audioFormat;
-	}
+    private static final Pattern DURATION = Pattern.compile("Duration:\\s+(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)");
 
+    /** Returns seconds, or -1 if duration is unavailable. FFmpeg -i can exit nonzero without an output. */
+    public double getDuration(String resource) {
+        try {
+            Matcher match = DURATION.matcher(DecoderStream.probe(binary(), "-i", resource));
+            if (match.find()) return Double.parseDouble(match.group(1)) * 3600
+                    + Double.parseDouble(match.group(2)) * 60 + Double.parseDouble(match.group(3));
+        } catch (IOException ignored) {
+            // Preserve the unknown duration convention.
+        }
+        return -1;
+    }
 
-	private boolean isAndroid(){
-		try {
-			// This class is only available on android
-			Class.forName("android.app.Activity");
-			System.out.println("Running on Android!");
-			return true;
-		} catch(ClassNotFoundException e) {
-			//the class is not found when running JVM
-			return false;
-		}
-	}
+    public void printBinaryInfo() {
+        try {
+            System.out.print(DecoderStream.probe(binary(), "-version"));
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
 
-	private static class ErrorStreamIgnorer extends Thread {
-		private final InputStream is;
-
-		private ErrorStreamIgnorer(InputStream is) {
-			this.is = is;
-		}
-
-		@Override
-		public void run() {
-			try {
-				InputStreamReader isr = new InputStreamReader(is);
-				BufferedReader br = new BufferedReader(isr);
-				String line = null;
-				while ((line = br.readLine()) != null) {}
-			}
-			catch (IOException ioe) {
-				ioe.printStackTrace();
-			}
-		}
-	}
-
-	private class ErrorStreamGobbler extends Thread {
-		private final InputStream is;
-		private final Logger logger;
-
-		private ErrorStreamGobbler(InputStream is, Logger logger) {
-			this.is = is;
-			this.logger = logger;
-		}
-
-		@Override
-		public void run() {
-			try {
-				InputStreamReader isr = new InputStreamReader(is);
-				BufferedReader br = new BufferedReader(isr);
-				String line = null;
-				while ((line = br.readLine()) != null) {
-					logger.info(line);
-				}
-			}
-			catch (IOException ioe) {
-				ioe.printStackTrace();
-			}
-		}
-	}
-	
-	private class ErrorStreamStringGlobber extends Thread {
-		private final InputStream is;
-		private final StringBuilder sb;
-
-		private ErrorStreamStringGlobber(InputStream is) {
-			this.is = is;
-			this.sb = new StringBuilder();
-		}
-
-		@Override
-		public void run() {
-			try {
-				InputStreamReader isr = new InputStreamReader(is);
-				BufferedReader br = new BufferedReader(isr);
-				String line = null;
-				while ((line = br.readLine()) != null) {
-					sb.append(line);
-				}
-			}
-			catch (IOException ioe) {
-				ioe.printStackTrace();
-			}
-		}
-		
-		public String getErrorStreamAsString(){
-			return sb.toString();
-		}
-	}
+    public static TarsosDSPAudioFormat getTargetAudioFormat(int rate) {
+        return new TarsosDSPAudioFormat(rate, 16, 1, true, false);
+    }
 }
