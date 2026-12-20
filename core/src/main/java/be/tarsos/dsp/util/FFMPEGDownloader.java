@@ -1,118 +1,28 @@
 package be.tarsos.dsp.util;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.net.URL;
-import java.nio.channels.Channels;
-import java.nio.channels.ReadableByteChannel;
-import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
- * Downloads a static ffmpeg binary for several platforms:
- * Windows x64 and x32
- * Max OS X x64
- * Linux x32 and x64
- * The code tries to determine the correct platform and downloads it to 
- * the temporary directory <code>System.getProperty("java.io.tmpdir")</code>.
- * 
- * After downloading it makes the binary executable.
- * The location of the downloaded binary is returned by <code>ffmpegBinary();</code>
- * 
- * @author Joren Six
+ * Compatibility lookup for locally installed FFmpeg. Never downloads software.
+ * @deprecated Use {@link be.tarsos.dsp.io.PipeDecoder#forExecutable(java.nio.file.Path)}
+ * or install ffmpeg on PATH.
  */
+@Deprecated
 public class FFMPEGDownloader {
-	
-	private static final String BASE_URL = "https://0110.be/releases/TarsosDSP/TarsosDSP-static-ffmpeg/";
-	
-	private final String ffmpegBinary;
-	
-	private final static Logger LOG = Logger.getLogger(FFMPEGDownloader.class.getName());
+    /** @return an executable path or null if FFmpeg is unavailable */
+    public String ffmpegBinary() {
+        return findExecutable(System.getenv("PATH"));
+    }
 
-	/**
-	 * A new FFMPEGDownloader
-	 */
-	public FFMPEGDownloader(){
-		String filename = operatingSystemName() + "_" + processorArchitecture() + "_ffmpeg" + suffix();
-		String url = BASE_URL + filename;
-	
-		String tempDirectory = System.getProperty("java.io.tmpdir");
-		String saveTo = new File(tempDirectory,filename).getAbsolutePath();
-		
-		if(new File(saveTo).exists() && new File(saveTo).length() > 1000){
-			LOG.info("Found an already download ffmpeg static binary: " + saveTo);
-			ffmpegBinary = saveTo;
-		}else{
-			LOG.info("Started downloading an ffmpeg static binary from  " + url + " to " + saveTo );
-			downloadExecutable(url, saveTo);
-			
-			if(new File(saveTo).exists() && new File(saveTo).length() > 1000){
-				LOG.info("Downloaded an ffmpeg static binary. Stored at: " + saveTo);
-				//make it executable
-				new File(saveTo).setExecutable(true);
-				ffmpegBinary = saveTo;
-			}else{
-				//Unable to download or unknown architecture
-				LOG.warning("Unable to find or download an ffmpeg static binary.  " + filename);
-				ffmpegBinary = null;
-			}
-		}	
-	}
-
-	/**
-	 * The path of the downloaded ffmpeg binary or null
-	 * @return The path of the downloaded ffmpeg binary or null
-	 */
-	public String ffmpegBinary(){
-		if(ffmpegBinary!=null){
-			return ffmpegBinary.replace(suffix(), "");
-		}
-		return null;
-	} 
-	
-	private void downloadExecutable(String url, String saveTo){
-		try (ReadableByteChannel input = Channels.newChannel(new URL(url).openStream());
-		     FileOutputStream output = new FileOutputStream(saveTo)) {
-			output.getChannel().transferFrom(input, 0, Long.MAX_VALUE);
-		} catch (IOException e) {
-			LOG.log(java.util.logging.Level.WARNING, "Could not download FFmpeg", e);
-		}
-	}
-
-	private String operatingSystemName(){
-		String name;
-		String operatingSystem = System.getProperty("os.name").toLowerCase();
-		if(operatingSystem.indexOf("indows") > 0 ){
-			name = "windows";
-		}else if(operatingSystem.indexOf("nux") >= 0){
-			name="linux";
-		}else if(operatingSystem.indexOf("mac") >= 0){
-			name="mac_os_x";
-		}else{
-			name = null;
-		}
-		return name;
-	}
-	
-	private String processorArchitecture(){
-		boolean is64bit = false;
-		if (System.getProperty("os.name").contains("Windows")) {
-		    is64bit = (System.getenv("ProgramFiles(x86)") != null);
-		} else {
-		    is64bit = (System.getProperty("os.arch").indexOf("64") != -1);
-		}
-		if(is64bit){
-			return "64_bits";
-		}else{
-			return "32_bits";
-		}
-	}
-	
-	private String suffix(){
-		String suffix = "";
-		if (System.getProperty("os.name").contains("Windows")) {
-		    suffix = ".exe";
-		}
-		return suffix;
-	}
+    static String findExecutable(String path) {
+        if (path == null) return null;
+        String name = File.separatorChar == '\\' ? "ffmpeg.exe" : "ffmpeg";
+        for (String dir : path.split(Pattern.quote(File.pathSeparator))) {
+            if (dir.isEmpty()) continue;
+            File file = new File(dir, name);
+            if (file.isFile() && file.canExecute()) return file.getAbsolutePath();
+        }
+        return null;
+    }
 }
