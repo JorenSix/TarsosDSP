@@ -1,5 +1,4 @@
 group = 'be.tarsos.dsp'
-version = '2.5'
 
 java {
     // Java 11 is the published bytecode floor for downstream consumers.
@@ -45,6 +44,11 @@ publishing {
     }
 
     repositories {
+        maven {
+            name = 'staging'
+            url = rootProject.layout.buildDirectory.dir('staging')
+        }
+
         //Github packages repository. Unfortunately authentication is also needed for public
         //packages, which limits the use of it altogether.
         //It is, however, a practical backup...

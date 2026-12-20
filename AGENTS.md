@@ -12,7 +12,7 @@ Haar wavelets, resampling/time-stretching, and synthesis.
 
 - **Group ID:** `be.tarsos.dsp`
 - **Base package:** `be.tarsos.dsp`
-- **Version:** 2.5
+- **Version:** 2.6.0
 - **License:** GPL v3
 
 ## Module layout
@@ -82,7 +82,7 @@ java -jar examples/build/libs/examples-all.jar <example> <args>   # run one exam
 
 Generated under `{module}/build/` (gitignored):
 
-- JARs in `{module}/build/libs/` — `core-2.5.jar`, `jvm-2.5.jar`, `examples-all.jar`
+- JARs in `{module}/build/libs/` — `core-2.6.0.jar`, `jvm-2.6.0.jar`, `examples-all.jar`
   (plus `-sources` / `-javadoc` JARs for `core` and `jvm`).
 - Javadoc in `{module}/build/docs/javadoc/`.
 
