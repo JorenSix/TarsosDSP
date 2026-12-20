@@ -58,7 +58,7 @@ public class LinkedFrame extends JFrame implements ViewPortChangedListener {
 	private boolean drawing = false;
 
 	public static void main(String... strings) {
-		LinkedFrame.getInstance();
+		javax.swing.SwingUtilities.invokeLater(LinkedFrame::getInstance);
 	}
 	
 	protected JSplitPane getLastSplitPane(){
@@ -87,8 +87,16 @@ public class LinkedFrame extends JFrame implements ViewPortChangedListener {
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		pack();
-		contentPane.setDividerLocation(0);
-		buildStdSetUp();
+		contentPane.setResizeWeight(1.0);
+		javax.swing.JButton open = new javax.swing.JButton("Open PCM audio…");
+		open.addActionListener(event -> {
+			javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
+			if (chooser.showOpenDialog(this) == javax.swing.JFileChooser.APPROVE_OPTION) {
+				buildStdSetUp(chooser.getSelectedFile());
+				revalidate();
+			}
+		});
+		contentPane.setTopComponent(open);
 		setVisible(true);
 	}
 
@@ -120,10 +128,9 @@ public class LinkedFrame extends JFrame implements ViewPortChangedListener {
 		return new CoordinateSystem(yUnits, minValue, maxValue);
 	}
 
-	private void buildStdSetUp() {
+	private void buildStdSetUp(File audioFile) {
 		CoordinateSystem cs = getCoordinateSystem(AxisUnit.AMPLITUDE);
 		
-		File audioFile = new File("/home/joren/Desktop/08._Ladrang_Kandamanyura_10s-20s.wav");
 		
 		LinkedPanel panel = new LinkedPanel(cs);
 		panel.addLayer(new ZoomMouseListenerLayer());
@@ -144,7 +151,7 @@ public class LinkedFrame extends JFrame implements ViewPortChangedListener {
 		
 		LinkedFrame.panels.put("Waveform", panel);
 		
-		this.lastSplitPane.add(panel, JSplitPane.TOP);
+		this.lastSplitPane.setTopComponent(panel);
 		
 		cs = getCoordinateSystem(AxisUnit.FREQUENCY);
 		panel = new LinkedPanel(cs);
@@ -186,11 +193,13 @@ public class LinkedFrame extends JFrame implements ViewPortChangedListener {
 			}
 		});
 		
-		this.lastSplitPane.add(pchPanel, JSplitPane.BOTTOM);
+		JSplitPane analysis = new JSplitPane(JSplitPane.VERTICAL_SPLIT, panel, pchPanel);
+		analysis.setResizeWeight(0.75);
+		this.lastSplitPane.setBottomComponent(analysis);
 		
 		
 		LinkedFrame.panels.put("Spectral info", panel);
 		
-		lastSplitPane.setDividerLocation(0.7);
+		lastSplitPane.setDividerLocation(0.35);
 	}
 }

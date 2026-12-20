@@ -156,7 +156,6 @@ public class GranulatorExample extends JFrame {
 		this.add(positionLabel);
 		this.add(positionSlider);
 		
-		openFile("/home/joren/Desktop/sort/christina_40s-80s.wav");
 	}
 	
 	private void openFile(String audioFile){

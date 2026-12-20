@@ -47,8 +47,8 @@ public class SpectralParabolicInterpolationExample {
 
 	
 	public static void main(String[] args) throws UnsupportedAudioFileException, IOException{		
-		String fileName ="/home/joren/Desktop/desktop/440Hz-44.1kHz.wav";
-		fileName = "/home/joren/Desktop/desktop/440Hz-550Hz+5percent-44.1kHz.wav";
+		if (args.length != 1) throw new IllegalArgumentException("Expected a 44.1 kHz mono WAV file");
+		String fileName = args[0];
 		AudioDispatcher d = AudioDispatcherFactory.fromFile(new File(fileName), 1024, 512);
 		final SpectralPeakProcessor spp = new SpectralPeakProcessor(1024, 512, 44100);
 		d.addAudioProcessor(spp);

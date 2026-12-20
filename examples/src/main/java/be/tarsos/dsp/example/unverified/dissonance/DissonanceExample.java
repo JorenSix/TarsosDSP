@@ -637,7 +637,7 @@ public class DissonanceExample extends JFrame {
 		SwingUtilities.invokeAndWait(new Runnable() {
 			@Override
 			public void run() {
-				DissonanceExample frame = new DissonanceExample("/home/joren/Dropbox/UGent/LaTeX/Articles/2014.Sethares-Theory/etc/octave/flute-test/");
+				DissonanceExample frame = new DissonanceExample(args.length > 0 ? args[0] : ".");
 				frame.pack();
 				frame.setSize(450,650);
 				frame.setVisible(true);

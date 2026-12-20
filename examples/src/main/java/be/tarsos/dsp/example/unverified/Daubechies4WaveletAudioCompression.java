@@ -179,7 +179,7 @@ public class Daubechies4WaveletAudioCompression extends JFrame{
 		if(args.length == 1){
 			source = args[0];
 		}else{
-			source =  "http://mp3.streampower.be/stubru-high.mp3";
+			throw new IllegalArgumentException("Expected an audio file or stream URL");
 		}
 		
 		SwingUtilities.invokeAndWait(new Runnable() {
