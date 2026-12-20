@@ -107,6 +107,38 @@ your own PCM stream, wrap it in `MonoAudioInputStream` before constructing the d
 - Timestamps describe newly read source frames, excluding overlap and padding. Progress is a fraction at the start of the block, or -1 for an unknown length.
 - `RateTransposer` emits variable-length, non-overlapping blocks. During filter warmup it can skip downstream processing. For offline conversion with an explicit final flush use `Resampler`.
 
+### Audio I/O in the development branch
+
+The following changes are available when building from source. The published 2.5 release predates these APIs.
+
+- For microphone input, use `AudioDispatcherFactory.fromDefaultMicrophone(1024, 0)` or pass a Java Sound `Mixer.Info` to `fromMicrophone(mixer, 1024, 0)`. The selected device must support 44.1 kHz mono capture.
+- For compressed files or HTTP(S) streams use `AudioDispatcherFactory.fromPipe(source, 44100, 2048, 1024)`. Install FFmpeg with `brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu, or use the [FFmpeg download page](https://ffmpeg.org/download.html) for Windows. Check `ffmpeg -version` in the environment that launches Java. The deprecated `FFMPEGDownloader` only searches PATH. Automatic downloads and implicit cache lookup have been removed.
+- To select an executable for one stream, pass a decoder explicitly. Only use the legacy shell template with trusted commands and inputs.
+
+```java
+PipeDecoder decoder = PipeDecoder.forExecutable(Path.of("/opt/ffmpeg/bin/ffmpeg"));
+PipedAudioStream stream = new PipedAudioStream(source, decoder);
+AudioDispatcher audio = new AudioDispatcher(stream.getMonoStream(44100, 0), 2048, 1024);
+audio.addAudioProcessor(new WaveformWriter(audio.getFormat(), "take.wav"));
+audio.setZeroPadLastBuffer(false);
+audio.run();
+```
+
+A decoder error during reading surfaces as `UncheckedIOException`. Implement
+`FailureAwareAudioProcessor` to receive `processingFailed(cause)` on failure.
+Release resources in both terminal callbacks. Existing processors still receive
+`processingFinished()`. The JVM `WaveformWriter` publishes on completion or deliberate
+stop and discards a failed take. It needs space for temporary PCM and a sibling WAV,
+and a filesystem that supports atomic replacement. The core `WriterProcessor` writes
+directly to the supplied random-access file and cannot restore its contents.
+
+Use `LinkedPanel.addLayer` and `removeLayer` on the Swing event thread. Implement
+`ManagedLayer` for layers with timers or background work. Start work in `attach`,
+cancel it in `detach` and ignore results from previous attachments.
+
+Run `./gradlew test` for headless tests and `./gradlew ffmpegTest` for local decoder
+integration. Use `-PrunManual` to include manual tests.
+
 ### Measuring processing costs
 
 The optional JMH project benchmarks FastYin and MFCC at two sample rates and block sizes.
@@ -122,6 +154,8 @@ To see TarsosDSP in action there are a number of examples. These examples have e
 ./gradlew shadowJar
 java -jar examples/build/libs/examples-all.jar
 ```
+
+The launcher lists the supported Swing demos. For an offline introduction open **Audio compression** and press **Play** to hear the built-in loop, or choose a file. Microphone demos start with capture off. Choose an input and press **Start**. Use headphones for Echo and Flanger. Use **Stop** before switching devices and **Refresh** after connecting one. Experiments under `example/unverified` have separate entry points.
 
 To use the command line examples, execute the jar with the example name as first argument. For example `java -jar examples/build/libs/examples-all.jar feature_extractor pitch audio.mp3` starts the `feature_extractor` application to extract pitch from an audio file.
 

@@ -73,7 +73,7 @@ java -jar examples/build/libs/examples-all.jar <example> <args>   # run one exam
 ## Testing
 
 - Framework: **JUnit 5 (Jupiter)**, via `useJUnitPlatform()`.
-- Tests live in `core/src/test/java/be/tarsos/dsp/test/`.
+- Tests live under each module’s `src/test/java/` directory.
 - Run with `./gradlew test` (or `./gradlew :core:test`).
 - Reports are written to `core/build/reports/`.
 - Legacy tests in `core/src/test/resources/tests_todo/` are **not** compiled or run.
@@ -93,8 +93,8 @@ Generated under `{module}/build/` (gitignored):
   hardware I/O or Swing UI goes in `jvm`.
 - A processing chain is built by adding `AudioProcessor`s to an `AudioDispatcher`;
   each receives an `AudioEvent` per buffer.
-- **FFmpeg** is auto-downloaded by `FFMPEGDownloader` and used via `PipeDecoder` to
-  decode non-WAV audio. CI installs FFmpeg before building.
+- **FFmpeg** must be installed on PATH or supplied via `PipeDecoder.forExecutable`.
+  Keep `test` headless and independent of hardware and FFmpeg. Use `ffmpegTest` for decoder integration.
 - CI (`.github/workflows/gradle.yml`) runs `./gradlew build` on Ubuntu with Java 17, 21 and 24 on
   push to `master` and on pull requests.
 - Project documentation is `README.md` (Markdown).
