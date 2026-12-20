@@ -27,6 +27,7 @@ import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
 import be.tarsos.dsp.util.fft.FFT;
 import be.tarsos.dsp.util.fft.HammingWindow;
+import be.tarsos.dsp.util.fft.WindowFunction;
 
 
 public class MFCC implements AudioProcessor {
@@ -47,11 +48,33 @@ public class MFCC implements AudioProcessor {
     private int samplesPerFrame; 
     private float sampleRate;
     
+    /** Uses a Hamming window and 30 mel filters to compute 30 coefficients. */
     public MFCC(int samplesPerFrame, int sampleRate){
     	this(samplesPerFrame, sampleRate, 30, 30, 133.3334f, ((float)sampleRate)/2f);
     }
 
-    public MFCC(int samplesPerFrame, float sampleRate, int amountOfCepstrumCoef, int amountOfMelFilters, float lowerFilterFreq, float upperFilterFreq) {
+    /** Uses a Hamming window before the FFT. */
+    public MFCC(int samplesPerFrame, float sampleRate, int amountOfCepstrumCoef, int amountOfMelFilters,
+                float lowerFilterFreq, float upperFilterFreq) {
+        this(samplesPerFrame, sampleRate, amountOfCepstrumCoef, amountOfMelFilters,
+                lowerFilterFreq, upperFilterFreq, new HammingWindow());
+    }
+
+    /**
+     * Computes MFCCs with a configurable analysis window. The FFT prepares the
+     * window once and reuses it for each frame.
+     *
+     * @param samplesPerFrame number of samples in each FFT frame
+     * @param sampleRate sample rate in Hz
+     * @param amountOfCepstrumCoef number of cepstral coefficients
+     * @param amountOfMelFilters number of mel filters
+     * @param lowerFilterFreq lower frequency of the filter bank in Hz
+     * @param upperFilterFreq upper frequency of the filter bank in Hz
+     * @param windowFunction window applied before the FFT, or {@code null} to
+     *                       leave the frame unwindowed
+     */
+    public MFCC(int samplesPerFrame, float sampleRate, int amountOfCepstrumCoef, int amountOfMelFilters,
+                float lowerFilterFreq, float upperFilterFreq, WindowFunction windowFunction) {
         this.samplesPerFrame = samplesPerFrame;
         audioFloatBuffer = new float[samplesPerFrame];
         spectrum = new float[samplesPerFrame];
@@ -61,7 +84,7 @@ public class MFCC implements AudioProcessor {
         this.sampleRate = sampleRate;
         this.amountOfCepstrumCoef = amountOfCepstrumCoef;
         this.amountOfMelFilters = amountOfMelFilters;
-        this.fft = new FFT(samplesPerFrame, new HammingWindow());
+        this.fft = new FFT(samplesPerFrame, windowFunction);
         
         this.lowerFilterFreq = Math.max(lowerFilterFreq, 25);
         this.upperFilterFreq = Math.min(upperFilterFreq, sampleRate / 2);

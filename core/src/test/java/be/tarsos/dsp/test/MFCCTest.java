@@ -26,11 +26,47 @@ package be.tarsos.dsp.test;
 import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.io.TarsosDSPAudioFormat;
 import be.tarsos.dsp.mfcc.MFCC;
+import be.tarsos.dsp.util.fft.HammingWindow;
+import be.tarsos.dsp.util.fft.HannWindow;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class MFCCTest {
+    @Test
+    void existingConstructorsUseHamming() {
+        AudioEvent event = new AudioEvent(new TarsosDSPAudioFormat(16000, 16, 1, true, false));
+        event.setFloatBuffer(TestUtilities.audioBufferSine(16000, 440, 512, 0.5));
+        MFCC defaults = new MFCC(512, 16000);
+        MFCC configured = new MFCC(512, 16000, 30, 30, 133.3334f, 8000);
+        MFCC explicit = new MFCC(512, 16000, 30, 30, 133.3334f, 8000, new HammingWindow());
+        defaults.process(event);
+        configured.process(event);
+        explicit.process(event);
+        assertArrayEquals(explicit.getMFCC(), defaults.getMFCC());
+        assertArrayEquals(explicit.getMFCC(), configured.getMFCC());
+    }
+
+    @Test
+    void hannMatchesManuallyWindowedInputAcrossFrames() {
+        AudioEvent event = new AudioEvent(new TarsosDSPAudioFormat(16000, 16, 1, true, false));
+        MFCC hann = new MFCC(512, 16000, 13, 26, 100, 7500, new HannWindow());
+        MFCC unwindowed = new MFCC(512, 16000, 13, 26, 100, 7500, null);
+        for (int frequency : new int[]{440, 880, 440}) {
+            float[] samples = TestUtilities.audioBufferSine(16000, frequency, 512, 0.5);
+            float[] original = samples.clone();
+            event.setFloatBuffer(samples);
+            hann.process(event);
+            unwindowed.process(event);
+            assertArrayEquals(original, samples);
+            assertNotEquals(unwindowed.getMFCC()[0], hann.getMFCC()[0], 1e-4f);
+
+            new HannWindow().apply(samples);
+            unwindowed.process(event);
+            assertArrayEquals(unwindowed.getMFCC(), hann.getMFCC(), 1e-4f);
+        }
+    }
+
     @Test
     public void coefficientsForSineAndSilence() {
         MFCC mfcc = new MFCC(1024, 44100, 40, 50, 300, 3000);
