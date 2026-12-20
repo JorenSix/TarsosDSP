@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TarsosDSP · Java audio processing</title>
+  <meta name="description" content="Get started with TarsosDSP, detect pitch in a WAV file and explore the Java API for audio analysis, effects and synthesis.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="M2 14v4m6-10v16M14 2v28M20 6v20m6-16v12m6-8v4"/></svg>TarsosDSP</a>
+  <nav><a href="#start">Quickstart</a><a href="doc/">Javadoc</a><a href="https://github.com/JorenSix/TarsosDSP">GitHub ↗</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <h1>Audio processing<br>in <em>pure Java.</em></h1>
+      <p>Detect pitch, track beats and transform sound. TarsosDSP brings real-time DSP algorithms together in a small, dependency-free Java core.</p>
+      <div class="actions"><a href="#start">Get started ↓</a><a href="doc/">Browse Javadoc →</a></div>
+    </div>
+    <figure>
+      <figcaption><span>Signal preview</span><strong>440 Hz</strong></figcaption>
+      <svg viewBox="0 0 440 224" role="img" aria-label="Eight cycles of a synthesized tone at 440 hertz">
+        <defs><pattern id="grid" width="55" height="28" patternUnits="userSpaceOnUse"><path d="M55 0H0V28" fill="none" stroke="#315654"/></pattern></defs>
+        <rect width="440" height="224" fill="url(#grid)"/>
+        <path stroke="#79a59a" d="M0 112H440" stroke-dasharray="3 4"/>
+        <polyline id="wave" fill="none" stroke="#95f4c9" stroke-width="2.6"/>
+      </svg>
+      <div><span>0 ms</span><span>9.09 ms</span><span>18.18 ms</span></div>
+    </figure>
+  </section>
+  <section id="start">
+    <h2>Quickstart</h2>
+    <article>
+      <div><h3>01 &nbsp; Add the library</h3>
+      <p>Use Java 11 or later. Add the repository and both modules to your Gradle build for desktop file input. Use just <code>core</code> if you already have samples.</p>
+      <a href="https://github.com/JorenSix/TarsosDSP#quickly-getting-started-with-tarsosdsp">Maven instructions ↗</a></div>
+      <div class="snippet"><div>build.gradle</div>
+<pre><code>repositories {
+    maven { url = "https://mvn.0110.be/releases" }
+}
+
+dependencies {
+    implementation 'be.tarsos.dsp:core:2.5'
+    implementation 'be.tarsos.dsp:jvm:2.5'
+}</code></pre></div>
+    </article>
+    <article>
+      <div><h3>02 &nbsp; Detect pitch</h3>
+      <p>Pass a mono PCM WAV file to this program. The dispatcher reads 2,048 samples per block with 1,024 samples of overlap. YIN estimates the pitch of each block.</p>
+      <p>Try a recording of one sustained note. Each pitched block prints its start time in seconds and frequency in hertz.</p>
+      <a href="https://github.com/JorenSix/TarsosDSP/tree/master/examples/src/main/java/be/tarsos/dsp/example">Explore more examples ↗</a></div>
+      <div class="snippet"><div>Pitch.java</div>
+<pre><code>import be.tarsos.dsp.AudioDispatcher;
+import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
+import be.tarsos.dsp.pitch.PitchProcessor;
+import be.tarsos.dsp.pitch.PitchProcessor.PitchEstimationAlgorithm;
+import java.io.File;
+
+public class Pitch {
+    public static void main(String[] args) throws Exception {
+        AudioDispatcher audio = AudioDispatcherFactory
+            .fromFile(new File(args[0]), 2048, 1024);
+        audio.addAudioProcessor(new PitchProcessor(
+            PitchEstimationAlgorithm.YIN,
+            audio.getFormat().getSampleRate(), 2048,
+            (result, event) -> {
+                if (result.isPitched()) {
+                    System.out.printf("%.3f s  %.1f Hz%n",
+                        event.getTimeStamp(), result.getPitch());
+                }
+            }));
+        audio.run();
+    }
+}</code></pre></div>
+    </article>
+  </section>
+  <section id="api">
+    <h2>API reference</h2>
+    <p>Generated from <a href="https://github.com/JorenSix/TarsosDSP/tree/master">master</a>. Some APIs are newer than release 2.5.</p>
+    <div class="modules">
+      <div><h3><a href="doc/TarsosDSP.core/module-summary.html">Core →</a></h3>
+      <p>Build a processor chain, analyze samples and apply effects.</p>
+      <a href="doc/TarsosDSP.core/be/tarsos/dsp/AudioDispatcher.html">AudioDispatcher</a>
+      <a href="doc/TarsosDSP.core/be/tarsos/dsp/AudioProcessor.html">AudioProcessor</a>
+      <a href="doc/TarsosDSP.core/be/tarsos/dsp/pitch/PitchProcessor.html">PitchProcessor</a></div>
+      <div><h3><a href="doc/TarsosDSP.jvm/module-summary.html">JVM →</a></h3>
+      <p>Read audio files, capture microphone input and play sound.</p>
+      <a href="doc/TarsosDSP.jvm/be/tarsos/dsp/io/jvm/AudioDispatcherFactory.html">AudioDispatcherFactory</a>
+      <a href="doc/TarsosDSP.jvm/be/tarsos/dsp/io/jvm/AudioPlayer.html">AudioPlayer</a>
+      <a href="doc/TarsosDSP.jvm/be/tarsos/dsp/io/jvm/WaveformWriter.html">WaveformWriter</a></div>
+    </div>
+  </section>
+</main>
+<footer><span>TarsosDSP · Joren Six and contributors</span><a href="https://github.com/JorenSix/TarsosDSP#citing-tarsosdsp">Cite TarsosDSP</a><a href="https://github.com/JorenSix/TarsosDSP/blob/master/LICENSE">GPL v3</a></footer>
+<script>
+  const points = [];
+  for (let x = 0; x <= 440; x += 0.5) {
+    const t = 2 * Math.PI * x / 55;
+    const signal = Math.sin(t) + 0.38 * Math.sin(2*t) + 0.23 * Math.sin(4*t);
+    points.push([x, 112 - 75 * signal]);
+  }
+  document.querySelector('#wave').setAttribute('points', points.join(' '));
+</script>
+</body>
+</html>

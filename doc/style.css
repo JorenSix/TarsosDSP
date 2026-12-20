@@ -1,0 +1,45 @@
+:root { --ink:#102f30; --accent:#00705c; --rule:#cfdbd6; --muted:#495e5c }
+* { box-sizing:border-box }
+body { margin:auto; padding:0 5%; max-width:1280px; font:16px/1.6 system-ui,sans-serif; color:var(--ink); background:#fafbf7 }
+header,nav,.brand,.actions,figcaption,figure div,footer { display:flex; align-items:center; gap:1.6rem }
+header,footer,section { border-bottom:1px solid var(--rule) }
+header { padding:1.4rem 0; justify-content:space-between }
+a { color:var(--accent); text-decoration:none; font-weight:600 }
+a:hover { text-decoration:underline; text-underline-offset:4px }
+nav a,.brand { color:var(--ink) }
+.brand { font-size:1.32rem; letter-spacing:-.05em; gap:.6rem; font-weight:750 }
+.brand svg { width:32px; stroke:var(--accent); stroke-width:3; stroke-linecap:round }
+section { padding:3.5rem 0 }
+.hero,article,.modules { display:grid; grid-template-columns:1fr 1fr; gap:6% }
+.hero { align-items:center; padding:clamp(3rem,7vw,6rem) 0 }
+h1,h2,h3 { margin:0; letter-spacing:-.045em; line-height:1.12 }
+h1 { font-size:clamp(2rem,4.75vw,3.8rem) }
+em { color:var(--accent); font-style:normal }
+h2 { font-size:2.4rem }
+h3 { font-size:1.45rem; letter-spacing:-.03em }
+p { color:var(--muted); line-height:1.65 }
+.hero p { font-size:1.13rem; max-width:45ch }
+.actions { flex-wrap:wrap; margin-top:1.8rem; gap:1.3rem }
+.actions a:first-child { color:white; background:var(--accent); border-radius:7px; padding:.75rem 1.15rem }
+figure,.snippet { background:var(--ink); color:#e4f9ef; margin:0; border-radius:14px; min-width:0 }
+figure { padding:5% }
+figure svg { display:block; margin:5% 0 2% }
+figcaption,figure div,.snippet div { font:13px ui-monospace,monospace; color:#bbd7cd; justify-content:space-between }
+figcaption strong { color:#95f4c9; font-size:18px }
+article { grid-template-columns:32% minmax(0,1fr); margin:2.6rem 0 0; align-items:start }
+.snippet div { padding:.9rem 1.3rem; border-bottom:1px solid #335451 }
+pre { margin:0; padding:1.3rem; font:14px/1.65 ui-monospace,monospace; overflow:auto }
+code { font-family:ui-monospace,monospace }
+.modules { margin-top:2rem }
+.modules > div > a { display:block; font-family:ui-monospace,monospace; font-size:.94rem; line-height:2 }
+footer { padding:2rem 0; flex-wrap:wrap; font-size:.9rem }
+footer span { margin-right:auto }
+@media(max-width:800px) {
+  .hero,article,.modules { grid-template-columns:minmax(0,1fr); gap:1.8rem }
+  .hero h1 { font-size:clamp(2.1rem,9vw,3.6rem) }
+  header,nav,footer { flex-wrap:wrap; gap:.8rem; font-size:.88rem }
+  .brand { font-size:1.1rem }
+  .actions { font-size:.94rem }
+  section { padding:2.5rem 0 }
+  pre { font-size:13px }
+}

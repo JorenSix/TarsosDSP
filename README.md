@@ -2,6 +2,8 @@
 
 # TarsosDSP
 
+[Quickstart](https://jorensix.github.io/TarsosDSP/) · [Javadoc for master](https://jorensix.github.io/TarsosDSP/doc/)
+
 TarsosDSP is a Java library for audio processing. Its aim is to provide an easy-to-use interface to practical music processing algorithms implemented, as simply as possible, in pure Java and without any other external dependencies. The library tries to hit the sweet spot between being capable enough to get real tasks done but compact and simple enough to serve as a demonstration of how DSP algorithms work.
 
 TarsosDSP features an implementation of a percussion onset detector and a number of **pitch detection algorithms**: YIN, the Mcleod Pitch method and a “Dynamic Wavelet Algorithm Pitch Tracking” algorithm. Also included is a **Goertzel DTMF** (Dual tone multi frequency) decoding algorithm, a time stretch algorithm (WSOLA), resampling, **filters**, simple synthesis, some **audio effects**, and a pitch shifting algorithm.
@@ -73,6 +75,17 @@ cd TarsosDSP
 ## Source Code Organization & Developing
 
 The library is separated into three module folders: the main core functionality is found in `core/src/main/java`, TarsosDSP example applications are found in `examples/src/main/java`, and JVM audio I/O in `jvm/src/main/java`.
+
+### Documentation
+
+Edit the guide in `doc/` and API comments in the Java sources. With JDK 17 on your PATH and Python 3 installed, preview the site from the repository root.
+
+```bash
+sh doc/build.sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory build/pages
+```
+
+Open [the local guide](http://127.0.0.1:8000/) or [the combined Javadoc](http://127.0.0.1:8000/doc/). The Documentation workflow checks pull requests and deploys the generated site from `master` to GitHub Pages.
 
 ### Processing audio blocks
 
