@@ -78,7 +78,7 @@ The library is separated into three module folders: the main core functionality 
 
 ### Documentation
 
-Edit the guide in `doc/` and API comments in the Java sources. With JDK 17 on your PATH and Python 3 installed, preview the site from the repository root.
+Edit the guide in `doc/` and API comments in the Java sources. With JDK 21 on your PATH and Python 3 installed, preview the site from the repository root.
 
 ```bash
 sh doc/build.sh

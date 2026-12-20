@@ -1,9 +1,9 @@
 #!/bin/sh
-# Run from the repository root with JDK 17. Keep generated files out of Git.
+# Run from the repository root with JDK 21. Keep generated files out of Git.
 set -eu
 mkdir -p build/pages
 cp doc/index.html doc/style.css build/pages/
-javadoc -quiet -encoding UTF-8 -Xdoclint:all,-missing \
+javadoc --release 11 -quiet -encoding UTF-8 -Xdoclint:all,-missing \
   -d build/pages/doc -doctitle 'TarsosDSP API' \
   -top '<a href="{@docRoot}/../index.html">TarsosDSP home</a>' \
   --module-source-path 'TarsosDSP.core=core/src/main/java' \

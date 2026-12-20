@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - run: sh doc/build.sh
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/master'
