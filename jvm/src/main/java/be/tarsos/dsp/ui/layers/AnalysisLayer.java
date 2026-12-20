@@ -4,6 +4,7 @@ import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.ui.LinkedPanel;
 
+import javax.sound.sampled.UnsupportedAudioFileException;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.io.File;
@@ -18,7 +19,7 @@ abstract class AnalysisLayer implements ManagedLayer {
     private static final Logger LOG = Logger.getLogger(AnalysisLayer.class.getName());
     private LinkedPanel owner;
     private Job job;
-    private long generation;
+    private volatile long generation;
 
     @Override public final void attach(LinkedPanel panel) {
         owner = panel;
@@ -48,7 +49,10 @@ abstract class AnalysisLayer implements ManagedLayer {
 
     final void submit(Analysis analysis) {
         if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater(() -> submit(analysis));
+            long requested = generation;
+            SwingUtilities.invokeLater(() -> {
+                if (requested == generation) submit(analysis);
+            });
             return;
         }
         cancelAnalysis();
@@ -68,6 +72,22 @@ abstract class AnalysisLayer implements ManagedLayer {
 
         AudioDispatcher open(File file, int frames, int overlap) throws Exception {
             dispatcher = AudioDispatcherFactory.fromFileMono(file, frames, overlap);
+            if (isCancelled()) throw new InterruptedException();
+            return dispatcher;
+        }
+
+        // Preserve the scalogram's original support for URLs and compressed media.
+        AudioDispatcher openMedia(String source, int frames) throws Exception {
+            File file = new File(source);
+            if (file.isFile()) {
+                try {
+                    return open(file, frames, 0);
+                } catch (UnsupportedAudioFileException unsupported) {
+                    // Fall through to the configured pipe decoder.
+                }
+            }
+            if (isCancelled()) throw new InterruptedException();
+            dispatcher = AudioDispatcherFactory.fromPipe(source, 44100, frames, 0);
             if (isCancelled()) throw new InterruptedException();
             return dispatcher;
         }

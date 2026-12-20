@@ -75,7 +75,7 @@ public class Scalogram extends AnalysisLayer implements Runnable, TooltipTextGen
 	@Override
 	public void run() {
 		submit(task -> {
-			AudioDispatcher adp = task.open(new java.io.File(audioFile), 131072, 0);
+			AudioDispatcher adp = task.openMedia(audioFile, 131072);
 			TreeMap<Double, ScalogramFrame> frames = new TreeMap<>();
 			adp.addAudioProcessor(new AudioProcessor() {
 				final Daubechies4Wavelet wt = new Daubechies4Wavelet();

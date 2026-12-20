@@ -1,5 +1,6 @@
 package be.tarsos.dsp.ui.layers;
 
+import be.tarsos.dsp.ui.Axis;
 import be.tarsos.dsp.ui.AxisUnit;
 import be.tarsos.dsp.ui.CoordinateSystem;
 import be.tarsos.dsp.ui.LinkedPanel;
@@ -93,6 +94,37 @@ class LayerLifecycleTest {
             assertEquals(List.of(2), results);
             assertTrue(onEdt.get());
             panel.removeLayers();
+        });
+    }
+
+    @Test void viewportChangesScheduleOneGoertzelAnalysisOutsidePaint() throws Exception {
+        CountDownLatch scheduled = new CountDownLatch(1);
+        List<Float> views = new ArrayList<>();
+        LinkedPanel panel = new LinkedPanel(cs);
+        GeneralizedGoertzelLayer layer = new GeneralizedGoertzelLayer(cs, null, 50) {
+            @Override public void calculateFeatures() {
+                views.add(cs.getMax(Axis.X));
+                scheduled.countDown();
+            }
+        };
+        SwingUtilities.invokeAndWait(() -> {
+            panel.addLayer(layer);
+            Graphics2D g = new java.awt.image.BufferedImage(100, 100,
+                    java.awt.image.BufferedImage.TYPE_INT_RGB).createGraphics();
+            try {
+                for (int i = 1; i <= 5; i++) {
+                    cs.setMax(Axis.X, 100 * i);
+                    layer.draw(g);
+                }
+                assertTrue(views.isEmpty());
+            } finally {
+                g.dispose();
+            }
+        });
+        assertTrue(scheduled.await(5, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            panel.removeLayers();
+            assertEquals(List.of(500f), views);
         });
     }
 }
