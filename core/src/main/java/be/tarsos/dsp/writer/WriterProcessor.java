@@ -1,66 +1,76 @@
 package be.tarsos.dsp.writer;
 
-
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.RandomAccessFile;
-
 import be.tarsos.dsp.AudioEvent;
-import be.tarsos.dsp.AudioProcessor;
+import be.tarsos.dsp.FailureAwareAudioProcessor;
 import be.tarsos.dsp.io.TarsosDSPAudioFormat;
+import java.io.*;
 
 /**
- * This class writes the ongoing sound to an output specified by the programmer
- *
+ * Writes packed, WAV-compatible integer PCM. Takes ownership of the supplied file
+ * and overwrites it in place. Use a separate destination if rollback is needed.
  */
-public class WriterProcessor implements AudioProcessor {
-    RandomAccessFile output;
-    TarsosDSPAudioFormat audioFormat;
-    private int audioLen=0;
-    private  static final int HEADER_LENGTH=44;//byte
+public class WriterProcessor implements FailureAwareAudioProcessor {
+    private final RandomAccessFile output;
+    private final TarsosDSPAudioFormat format;
+    private long audioLen;
 
-    /**
-     *
-     * @param audioFormat which this processor is attached to
-     * @param output randomaccessfile of the output file
-     */
-    public WriterProcessor(TarsosDSPAudioFormat audioFormat,RandomAccessFile output){
-        this.output=output;
-        this.audioFormat=audioFormat;
+    public WriterProcessor(TarsosDSPAudioFormat audioFormat, RandomAccessFile output) {
+        this.output = output;
+        format = audioFormat;
         try {
-            output.write(new byte[HEADER_LENGTH]);
+            int bits = format.getSampleSizeInBits();
+            boolean unsigned = TarsosDSPAudioFormat.Encoding.PCM_UNSIGNED.equals(format.getEncoding());
+            boolean signed = TarsosDSPAudioFormat.Encoding.PCM_SIGNED.equals(format.getEncoding());
+            if (!((bits == 8 && unsigned) || (signed && !format.isBigEndian()
+                    && (bits == 16 || bits == 24 || bits == 32)))
+                    || format.getChannels() < 1 || format.getChannels() > 65535
+                    || format.getFrameSize() != format.getChannels() * bits / 8
+                    || format.getFrameSize() > 65535 || !(format.getSampleRate() > 0)
+                    || format.getSampleRate() * (double) format.getFrameSize() > Integer.MAX_VALUE)
+                throw new IllegalArgumentException("Expected unsigned 8-bit or signed little-endian 16/24/32-bit PCM");
+            output.setLength(0);
+            output.write(new byte[44]);
         } catch (IOException e) {
-            e.printStackTrace();
+            processingFailed(e);
+            throw new UncheckedIOException(e);
+        } catch (RuntimeException e) {
+            processingFailed(e);
+            throw e;
         }
     }
-    @Override
-    public boolean process(AudioEvent audioEvent) {
+
+    @Override public boolean process(AudioEvent event) {
+        byte[] bytes = event.getByteBuffer();
+        int offset = event.getOverlap() * format.getFrameSize();
+        int length = bytes.length - offset;
+        long next = audioLen + length;
+        if (36 + next + (next & 1) > 0xffff_ffffL)
+            throw new IllegalStateException("Recording exceeds RIFF size limit");
         try {
-            byte[] bytes = audioEvent.getByteBuffer();
-            int offset = audioEvent.getOverlap() * audioFormat.getFrameSize();
-            output.write(bytes, offset, bytes.length - offset);
-            audioLen += bytes.length - offset;
+            output.write(bytes, offset, length);
+            audioLen = next;
+            return true;
         } catch (IOException e) {
-            e.printStackTrace();
+            throw new UncheckedIOException(e);
         }
-        return true;
     }
 
-    @Override
-    public void processingFinished() {
-        //write header and data to the result output
-        WaveHeader waveHeader=new WaveHeader(WaveHeader.FORMAT_PCM,
-                (short)audioFormat.getChannels(),
-                (int)audioFormat.getSampleRate(),(short) audioFormat.getSampleSizeInBits(), audioLen);
-        ByteArrayOutputStream header=new ByteArrayOutputStream();
-        try {
-            waveHeader.write(header);
-            output.seek(0);
-            output.write(header.toByteArray());
-            output.close();
-        }catch (IOException e){
-            e.printStackTrace();
+    @Override public void processingFinished() {
+        try (RandomAccessFile file = output) {
+            WaveHeader header = new WaveHeader(WaveHeader.FORMAT_PCM, (short) format.getChannels(),
+                    (int) format.getSampleRate(), (short) format.getSampleSizeInBits(), (int) audioLen);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(44);
+            header.write(bytes);
+            // RIFF counts the pad byte in the container length only.
+            if ((audioLen & 1) != 0) file.write(0);
+            file.seek(0);
+            file.write(bytes.toByteArray());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
+    }
 
+    @Override public void processingFailed(Throwable cause) {
+        try { output.close(); } catch (IOException close) { cause.addSuppressed(close); }
     }
 }
