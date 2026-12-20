@@ -16,10 +16,14 @@ final class DecoderStream extends FilterInputStream {
     private boolean wrapped;
 
     DecoderStream(Process child, int size, String resource) throws IOException {
+        this(child, size, resource, false);
+    }
+
+    private DecoderStream(Process child, int size, String resource, boolean mergedOutput) throws IOException {
         super(new BufferedInputStream(child.getInputStream(), size));
         this.child = child;
         this.resource = resource;
-        drainer = new Thread(this::drain, "TarsosDSP decoder diagnostics");
+        drainer = new Thread(() -> drain(mergedOutput ? in : child.getErrorStream()), "TarsosDSP decoder diagnostics");
         drainer.setDaemon(true);
         try {
             child.getOutputStream().close();
@@ -30,8 +34,8 @@ final class DecoderStream extends FilterInputStream {
         }
     }
 
-    private void drain() {
-        try (InputStream err = child.getErrorStream()) {
+    private void drain(InputStream err) {
+        try (err) {
             int n;
             while ((n = err.read(tail, cursor, tail.length - cursor)) >= 0) {
                 cursor += n;
@@ -54,13 +58,13 @@ final class DecoderStream extends FilterInputStream {
 
     static String probe(String... args) throws IOException {
         ProcessBuilder builder = new ProcessBuilder(args);
-        if ("-version".equals(args[1])) builder.redirectErrorStream(true);
+        boolean version = "-version".equals(args[1]);
+        if (version) builder.redirectErrorStream(true);
         else builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         Process process = builder.start();
-        try (DecoderStream owner = new DecoderStream(process, 1024, "")) {
+        try (DecoderStream owner = new DecoderStream(process, 1024, "", version)) {
             if (!process.waitFor(10, TimeUnit.SECONDS)) throw new IOException("FFmpeg probe timed out");
-            return "-version".equals(args[1]) ? new String(owner.readNBytes(16384), StandardCharsets.UTF_8)
-                    : owner.diagnostics();
+            return owner.diagnostics();
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted probing FFmpeg", ex);

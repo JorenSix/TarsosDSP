@@ -75,6 +75,19 @@ class DecoderTest {
         }
     }
 
+    @Test void closePreservesInterruptAndReapsChild() throws Exception {
+        FakeProcess child = new FakeProcess();
+        DecoderStream in = new DecoderStream(child, 128, "input");
+        Thread.currentThread().interrupt();
+        try {
+            in.close();
+            assertTrue(Thread.currentThread().isInterrupted());
+            assertFalse(child.isAlive());
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
     @Test @Timeout(6) void cancelRead() throws Exception {
         FakeProcess child = new FakeProcess();
         DecoderStream in = new DecoderStream(child, 128, "secret");
@@ -89,6 +102,7 @@ class DecoderTest {
     }
 
     @Test @Tag("ffmpeg") void realDecodeAndDuration(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        assertTrue(DecoderStream.probe("ffmpeg", "-version").contains("ffmpeg version"));
         Path wav = dir.resolve("tone à 440.wav");
         Process generate = new ProcessBuilder("ffmpeg", "-v", "error", "-f", "lavfi", "-i",
                 "sine=frequency=440:sample_rate=8000:duration=1", wav.toString()).start();
