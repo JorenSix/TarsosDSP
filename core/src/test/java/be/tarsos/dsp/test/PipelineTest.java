@@ -145,6 +145,31 @@ class PipelineTest {
         assertEquals(0, sink.blocks);
     }
 
+    @Test void generatorPreservesOverlapAndClearsOnlyFreshSamples() {
+        AudioGenerator generator = new AudioGenerator(5, 3, 8000);
+        // The three-sample overlap spans more than one two-sample hop.
+        float[][] expected = {
+            {0, 0, 0, 0, 0},
+            {0, 1, 2, 0, 0},
+            {2, 3, 4, 0, 0},
+            {4, 5, 6, 0, 0}
+        };
+        Processor probe = new Processor() {
+            @Override public boolean process(AudioEvent event) {
+                assertEquals(3, event.getOverlap());
+                float[] samples = event.getFloatBuffer();
+                assertArrayEquals(expected[blocks], samples, "Block " + blocks);
+                samples[3] = 2 * blocks + 1;
+                samples[4] = 2 * blocks + 2;
+                if (++blocks == expected.length) generator.stop();
+                return true;
+            }
+        };
+        generator.addAudioProcessor(probe);
+        generator.run();
+        assertEquals(expected.length, probe.blocks);
+    }
+
     @Test void generatorClearsNewSamplesAndPreservesPhaseAcrossResize() {
         AudioGenerator g = new AudioGenerator(4, 0, 8000);
         g.addAudioProcessor(new SineGenerator(1, 2000));
