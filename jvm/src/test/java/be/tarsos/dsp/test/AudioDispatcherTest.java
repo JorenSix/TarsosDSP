@@ -14,24 +14,30 @@ import be.tarsos.dsp.io.PipedAudioStream;
 import be.tarsos.dsp.io.TarsosDSPAudioInputStream;
 import be.tarsos.dsp.io.jvm.JVMAudioInputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class AudioDispatcherTest {
 
-	
+
 	private TarsosDSPAudioInputStream getAudioInputStream() throws IOException, UnsupportedAudioFileException {
-		return new JVMAudioInputStream(AudioSystem.getAudioInputStream(TestUtilities.sineOf4000Samples()));
+		return new JVMAudioInputStream(AudioSystem.getAudioInputStream(RecordingFixtures.sineOf4000Samples()));
 	}
 
 	public TarsosDSPAudioInputStream getAudioInputStreamPiped(){
-		File audioFile = TestUtilities.sineOf4000Samples();
+		File audioFile = RecordingFixtures.sineOf4000Samples();
 		return new PipedAudioStream(audioFile.getAbsolutePath()).getMonoStream(44100,0);
 	}
-	
+
 	@Test
 	public void testZeroPaddingFirstBuffer() throws IOException, UnsupportedAudioFileException {
 		testZeroPaddingFirstBufferForStream(getAudioInputStream());
+	}
+
+	@Test
+	@Tag("ffmpeg")
+	public void testZeroPaddingFirstBufferPiped() {
 		testZeroPaddingFirstBufferForStream(getAudioInputStreamPiped());
 	}
 
@@ -45,7 +51,7 @@ public class AudioDispatcherTest {
 		adp.setZeroPadLastBuffer(true);
 		adp.addAudioProcessor(new AudioProcessor() {
 			int bufferCounter = 0;
-			
+
 			@Override
 			public boolean process(AudioEvent audioEvent) {
 				//Check if the first samples are zero
@@ -66,16 +72,16 @@ public class AudioDispatcherTest {
 				bufferCounter++;
 				return true;
 			}
-			
+
 			@Override
 			public void processingFinished() {
 				assertEquals(2,bufferCounter,"Should have processed 2 buffers.");
 			}
-			
+
 		});
 		adp.run();
 	}
-	
+
 	/**
 	 * Tests the case when the first buffer is immediately the last.
 	 */
@@ -83,9 +89,14 @@ public class AudioDispatcherTest {
 	public void testFirstAndLastBuffer() throws IOException, UnsupportedAudioFileException {
 
 		testFirstAndLastBufferForStream(getAudioInputStream());
+	}
+
+	@Test
+	@Tag("ffmpeg")
+	public void testFirstAndLastBufferPiped() {
 		testFirstAndLastBufferForStream(getAudioInputStreamPiped());
 	}
-	
+
 	public void testFirstAndLastBufferForStream(TarsosDSPAudioInputStream audioStream) {
 		final int bufferSize = 4096;
 		final int stepSize = 0;
@@ -95,23 +106,23 @@ public class AudioDispatcherTest {
 		adp.setZeroPadLastBuffer(false);
 		adp.addAudioProcessor(new AudioProcessor() {
 			int bufferCounter = 0;
-			
+
 			@Override
 			public boolean process(AudioEvent audioEvent) {
 				//Check if the first samples are zero
 				if(audioEvent.getSamplesProcessed()==0){
 					assertEquals(totalSamples,audioEvent.getBufferSize(),"Buffer size should always equal 4000");
 				}
-				
+
 				bufferCounter++;
 				return true;
 			}
-			
+
 			@Override
 			public void processingFinished() {
 				assertEquals(1,bufferCounter,"Should have processed 1 buffer.");
 			}
-			
+
 		});
 		adp.run();
 	}

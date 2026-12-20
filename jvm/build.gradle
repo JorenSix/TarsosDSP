@@ -4,6 +4,8 @@ plugins {
     id 'java'
     id 'maven-publish'
 }
+apply from: rootProject.file('gradle/testing.gradle')
+
 ext.moduleName = 'TarsosDSP.jvm'
 group = 'be.tarsos.dsp'
 version = '2.5'
@@ -19,17 +21,11 @@ java {
 }
 
 dependencies {
-    testImplementation libs.junit.jupiter
-    testRuntimeOnly libs.junit.platform.launcher
     implementation(project(":core"))
 }
 
 repositories {
     mavenCentral()
-}
-
-test {
-    useJUnitPlatform()
 }
 
 javadoc {

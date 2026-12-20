@@ -5,6 +5,8 @@ plugins {
     id 'java'
 }
 
+apply from: rootProject.file('gradle/testing.gradle')
+
 ext.moduleName = 'TarsosDSP.examples'
 
 java {

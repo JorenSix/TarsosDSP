@@ -9,9 +9,11 @@ import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.pitch.GeneralizedGoertzel;
 import be.tarsos.dsp.pitch.Goertzel.FrequenciesDetectedHandler;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Tag("ffmpeg")
 public class GeneralizedGoertzelTest {
 
     private String symbolsAccumulator = "";
@@ -52,12 +54,12 @@ public class GeneralizedGoertzelTest {
         int blockSize = 205;
         int sampleRate = 8000;
         AudioProcessor generalized = new GeneralizedGoertzel(sampleRate, blockSize,frequencies, handler);
-        String source = TestUtilities.ccirFile().getAbsolutePath();
+        String source = RecordingFixtures.ccirFile().getAbsolutePath();
         AudioDispatcher ad = AudioDispatcherFactory.fromPipe(source, sampleRate, blockSize, 0);
         ad.addAudioProcessor(generalized);
         ad.run();
 
-        assertEquals(symbolsAccumulator,"042E1","The decoded selCall should be the expected value.");
+        assertEquals("042E1",symbolsAccumulator,"The decoded selCall should be the expected value.");
     }
 
 

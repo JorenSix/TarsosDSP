@@ -31,10 +31,6 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    - uses: FedericoCarboni/setup-ffmpeg@v3
-      id: setup-ffmpeg
-      with:
-        token: "${{ secrets.GITHUB_TOKEN }}"
     # Install JDK 11 and 17 toolchains plus the matrix JDK. The last entry in
     # java-version is the one Gradle runs on. core/jvm compile against the
     # JDK 11 toolchain (true --release 11), examples against 17.
@@ -50,3 +46,9 @@ jobs:
       uses: gradle/actions/setup-gradle@v4
     - name: Build with Gradle
       run: ./gradlew build
+    - name: Test decoding with Ubuntu FFmpeg
+      if: matrix.java == '17'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ffmpeg
+        ./gradlew ffmpegTest

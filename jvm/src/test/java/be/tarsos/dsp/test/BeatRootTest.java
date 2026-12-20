@@ -1,24 +1,24 @@
 /*
-*      _______                       _____   _____ _____  
-*     |__   __|                     |  __ \ / ____|  __ \ 
+*      _______                       _____   _____ _____
+*     |__   __|                     |  __ \ / ____|  __ \
 *        | | __ _ _ __ ___  ___  ___| |  | | (___ | |__) |
-*        | |/ _` | '__/ __|/ _ \/ __| |  | |\___ \|  ___/ 
-*        | | (_| | |  \__ \ (_) \__ \ |__| |____) | |     
-*        |_|\__,_|_|  |___/\___/|___/_____/|_____/|_|     
-*                                                         
+*        | |/ _` | '__/ __|/ _ \/ __| |  | |\___ \|  ___/
+*        | | (_| | |  \__ \ (_) \__ \ |__| |____) | |
+*        |_|\__,_|_|  |___/\___/|___/_____/|_____/|_|
+*
 * -------------------------------------------------------------
 *
 * TarsosDSP is developed by Joren Six at IPEM, University Ghent
-*  
+*
 * -------------------------------------------------------------
 *
 *  Info: http://0110.be/tag/TarsosDSP
 *  Github: https://github.com/JorenSix/TarsosDSP
 *  Releases: http://0110.be/releases/TarsosDSP/
-*  
+*
 *  TarsosDSP includes modified source code by various authors,
 *  for credits and info, see README.
-* 
+*
 */
 
 package be.tarsos.dsp.test;
@@ -48,8 +48,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 public class BeatRootTest {
 	@Test
 	public void testExpectedOnsets() throws UnsupportedAudioFileException, IOException{
-		File audioFile = TestUtilities.onsetsAudioFile();
-		String contents = TestUtilities.readFileFromJar("NR45_expected_onsets.txt");
+		File audioFile = RecordingFixtures.onsetsAudioFile();
+		String contents = RecordingFixtures.readFileFromJar("NR45_expected_onsets.txt");
 		String[] onsetStrings = contents.split("\n");
 		final double[] expectedOnsets = new double[onsetStrings.length];
 		int i = 0;
@@ -57,7 +57,7 @@ public class BeatRootTest {
 			expectedOnsets[i] = Double.parseDouble(onset);
 			i++;
 		}
-		
+
 		AudioDispatcher d = AudioDispatcherFactory.fromFile(audioFile, 2048, 2048-441);
 		d.setZeroPadFirstBuffer(true);
 		ComplexOnsetDetector b = new ComplexOnsetDetector(2048);
@@ -73,8 +73,8 @@ public class BeatRootTest {
 
 	@Test
 	public void testExpectedBeats() throws UnsupportedAudioFileException, IOException{
-		File audioFile = TestUtilities.onsetsAudioFile();
-		String contents = TestUtilities.readFileFromJar("NR45_expected_beats.txt");
+		File audioFile = RecordingFixtures.onsetsAudioFile();
+		String contents = RecordingFixtures.readFileFromJar("NR45_expected_beats.txt");
 		String[] beatsStrings = contents.split("\n");
 		final double[] expectedBeats = new double[beatsStrings.length];
 		int i = 0;
@@ -82,10 +82,10 @@ public class BeatRootTest {
 			expectedBeats[i] = Double.parseDouble(beat);
 			i++;
 		}
-	
+
 		/** beat data encoded as a list of Events */
 		final EventList onsetList = new EventList();
-		
+
 		AudioDispatcher d = AudioDispatcherFactory.fromFile(audioFile, 2048, 2048-441);
 		d.setZeroPadFirstBuffer(true);
 		ComplexOnsetDetector b = new ComplexOnsetDetector(2048);
@@ -99,8 +99,8 @@ public class BeatRootTest {
 			}});
 		d.addAudioProcessor(b);
 		d.run();
-		
-		AgentList agents = null;		
+
+		AgentList agents = null;
 		// tempo not given; use tempo induction
 		agents = Induction.beatInduction(onsetList);
 		agents.beatTrack(onsetList, -1);

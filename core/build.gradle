@@ -5,6 +5,8 @@ plugins {
     id 'maven-publish'
 }
 
+apply from: rootProject.file('gradle/testing.gradle')
+
 ext.moduleName = 'TarsosDSP.core'
 group = 'be.tarsos.dsp'
 version = '2.5'
@@ -21,23 +23,6 @@ java {
 
 repositories {
     mavenCentral()
-}
-
-dependencies {
-    testImplementation libs.junit.jupiter
-    testRuntimeOnly libs.junit.platform.launcher
-    testImplementation(project(":jvm"))
-}
-
-test {
-    useJUnitPlatform {
-        // Tests tagged 'manual' require audio hardware (playback/capture) or are
-        // unverified ports; they are excluded from automated/CI runs. Run them
-        // explicitly with: ./gradlew test -PrunManual (see below).
-        if (!project.hasProperty('runManual')) {
-            excludeTags 'manual'
-        }
-    }
 }
 
 javadoc {

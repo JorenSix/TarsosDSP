@@ -45,7 +45,7 @@ public class EnvelopeFollowerTest {
 
 	@Test
 	public void testFollower() throws UnsupportedAudioFileException {
-		final float[] sine = TestUtilities.audioBufferFlute();
+		final float[] sine = RecordingFixtures.audioBufferFlute();
 
 		EnvelopeFollower follower = new EnvelopeFollower(44100);
 
