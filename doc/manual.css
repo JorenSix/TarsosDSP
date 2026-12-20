@@ -1,0 +1,37 @@
+/* JDK 21 standard doclet theme. Preserve the built-in layout and search. */
+:root {
+  --ink: #171715;
+  --paper: #f7f6f0;
+  --body-font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --block-font-family: var(--body-font-family);
+  --code-font-family: ui-monospace, monospace;
+  --body-font-size: 16px;
+  --body-text-color: var(--ink);
+  --block-text-color: var(--ink);
+  --title-color: var(--ink);
+  --body-background-color: var(--paper);
+  --section-background-color: #efeee7;
+  --detail-background-color: var(--paper);
+  --navbar-background-color: var(--ink);
+  --navbar-text-color: var(--paper);
+  --subnav-background-color: #e6e5dd;
+  --selected-background-color: #d6d4c7;
+  --selected-text-color: var(--ink);
+  --selected-link-color: var(--ink);
+  --even-row-color: var(--paper);
+  --odd-row-color: #efeee7;
+  --link-color: #33332e;
+  --link-color-active: #000;
+  --border-color: #aaa9a1;
+  --snippet-background-color: #e6e5dd;
+}
+.flex-header > .manual-home {
+  display: block;
+  padding: .6rem 1.2rem;
+  font-weight: bold;
+  font-size: 1.3rem;
+  letter-spacing: -.05em;
+  color: var(--ink);
+}
+h1.title { font-size: 2rem; letter-spacing: -.045em }
+main a[href]:hover, main .block a[href], main .notes a[href] { text-decoration: underline; text-underline-offset: .15em }

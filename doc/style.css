@@ -1,45 +1,119 @@
-:root { --ink:#102f30; --accent:#00705c; --rule:#cfdbd6; --muted:#495e5c }
-* { box-sizing:border-box }
-body { margin:auto; padding:0 5%; max-width:1280px; font:16px/1.6 system-ui,sans-serif; color:var(--ink); background:#fafbf7 }
-header,nav,.brand,.actions,figcaption,figure div,footer { display:flex; align-items:center; gap:1.6rem }
-header,footer,section { border-bottom:1px solid var(--rule) }
-header { padding:1.4rem 0; justify-content:space-between }
-a { color:var(--accent); text-decoration:none; font-weight:600 }
-a:hover { text-decoration:underline; text-underline-offset:4px }
-nav a,.brand { color:var(--ink) }
-.brand { font-size:1.32rem; letter-spacing:-.05em; gap:.6rem; font-weight:750 }
-.brand svg { width:32px; stroke:var(--accent); stroke-width:3; stroke-linecap:round }
-section { padding:3.5rem 0 }
-.hero,article,.modules { display:grid; grid-template-columns:1fr 1fr; gap:6% }
-.hero { align-items:center; padding:clamp(3rem,7vw,6rem) 0 }
-h1,h2,h3 { margin:0; letter-spacing:-.045em; line-height:1.12 }
-h1 { font-size:clamp(2rem,4.75vw,3.8rem) }
-em { color:var(--accent); font-style:normal }
-h2 { font-size:2.4rem }
-h3 { font-size:1.45rem; letter-spacing:-.03em }
-p { color:var(--muted); line-height:1.65 }
-.hero p { font-size:1.13rem; max-width:45ch }
-.actions { flex-wrap:wrap; margin-top:1.8rem; gap:1.3rem }
-.actions a:first-child { color:white; background:var(--accent); border-radius:7px; padding:.75rem 1.15rem }
-figure,.snippet { background:var(--ink); color:#e4f9ef; margin:0; border-radius:14px; min-width:0 }
-figure { padding:5% }
-figure svg { display:block; margin:5% 0 2% }
-figcaption,figure div,.snippet div { font:13px ui-monospace,monospace; color:#bbd7cd; justify-content:space-between }
-figcaption strong { color:#95f4c9; font-size:18px }
-article { grid-template-columns:32% minmax(0,1fr); margin:2.6rem 0 0; align-items:start }
-.snippet div { padding:.9rem 1.3rem; border-bottom:1px solid #335451 }
-pre { margin:0; padding:1.3rem; font:14px/1.65 ui-monospace,monospace; overflow:auto }
-code { font-family:ui-monospace,monospace }
-.modules { margin-top:2rem }
-.modules > div > a { display:block; font-family:ui-monospace,monospace; font-size:.94rem; line-height:2 }
-footer { padding:2rem 0; flex-wrap:wrap; font-size:.9rem }
-footer span { margin-right:auto }
-@media(max-width:800px) {
-  .hero,article,.modules { grid-template-columns:minmax(0,1fr); gap:1.8rem }
-  .hero h1 { font-size:clamp(2.1rem,9vw,3.6rem) }
-  header,nav,footer { flex-wrap:wrap; gap:.8rem; font-size:.88rem }
-  .brand { font-size:1.1rem }
-  .actions { font-size:.94rem }
-  section { padding:2.5rem 0 }
-  pre { font-size:13px }
+/* Adapted from JorenSix/Olaf, docs/site.css. */
+* { box-sizing: border-box }
+:root { --ink: #171715; --paper: #f7f6f0; --rule: #aaa9a1 }
+body {
+  margin: auto;
+  width: min(91%, 1160px);
+  padding-bottom: 4rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: 17px/1.55 "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+header, .brand { display: flex; align-items: center }
+header { gap: 2rem; height: 80px; border-bottom: 2px solid; font-size: 15px; font-weight: bold }
+.brand { font-size: 26px; letter-spacing: -.06em; gap: .45em; margin-right: auto }
+.brand svg { width: 1.35em; stroke: currentColor; stroke-width: 3; stroke-linecap: round }
+a { color: inherit; text-underline-offset: .2em }
+header a, nav a, .modules a { text-decoration: none }
+a:hover { text-decoration: underline; text-decoration-thickness: 2px }
+h1, h2, h3 { line-height: 1.06; letter-spacing: -.045em }
+h1 { font-size: clamp(2.4rem, 5vw, 4rem) }
+h2 { font-size: 1.85rem; margin: 1.8em 0 .55em }
+.intro, .manual { display: grid; grid-template-columns: 43fr 57fr; gap: 5% }
+.intro { padding: clamp(3rem, 6vw, 6rem) 0; align-items: center }
+.intro h1 { font-size: clamp(3.4rem, 7.5vw, 6rem); line-height: .83; margin: 0 0 .14em -.04em; letter-spacing: -.065em }
+.intro h2, .manual h2 { margin: 0; font-size: clamp(1.55rem, 2.45vw, 2.1rem) }
+.intro p { max-width: 37ch; margin: 1.15em 0 1.5em }
+.start { font-weight: bold; text-decoration-thickness: 2px }
+.instrument {
+  position: relative;
+  color: var(--paper);
+  background: linear-gradient(155deg, #30302d, #171715 80%);
+  border: 1px solid #111;
+  border-radius: 5px;
+  box-shadow: inset 0 2px 1px #ffffff38, 0 4px #0e0e0c, 0 10px 12px -6px #0006;
+  padding: 6% 6% 5%;
+  text-align: center;
+}
+.instrument::before, .instrument::after {
+  content: "";
+  position: absolute;
+  inset: 12px 12px auto;
+  height: 10px;
+  background: radial-gradient(circle, #aaa 1px, #555 2px, #111 3px, #111 4px, #555 5px, transparent 5px) left / 10px 10px no-repeat,
+              radial-gradient(circle, #aaa 1px, #555 2px, #111 3px, #111 4px, #555 5px, transparent 5px) right / 10px 10px no-repeat;
+}
+.instrument::after { top: auto; bottom: 10px }
+.instrument h2 { display: flex; gap: 1rem; align-items: center; font-size: 13px; letter-spacing: .14em; text-transform: uppercase }
+.instrument h2::before, .instrument h2::after { content: ""; flex: 1; border-top: 1px solid #aaa }
+.instrument nav { display: flex; justify-content: space-between; margin: 6% 0 }
+.instrument nav a { width: 31%; font-weight: bold; line-height: 1.12; font-size: clamp(14px, 1.4vw, 18px); letter-spacing: -.02em }
+.dial {
+  position: relative;
+  display: block;
+  width: 90%;
+  aspect-ratio: 1;
+  margin: 0 auto 1%;
+  border-radius: 50%;
+}
+.dial::before, .dial::after { content: ""; position: absolute; border-radius: 50% }
+.dial::before {
+  inset: 0;
+  background: repeating-conic-gradient(from -144deg, #f8f6ea 0 1.6deg, transparent 1.6deg 36deg),
+    repeating-conic-gradient(from -144deg, #efeede 0 .85deg, transparent .85deg 7.2deg) center / 92% 92% no-repeat;
+  border-radius: 50%;
+  mask: radial-gradient(transparent 59%, black 60%), conic-gradient(from 146deg, transparent 69deg, black 69deg);
+  mask-composite: intersect;
+}
+.dial::after {
+  inset: 15%;
+  background: linear-gradient(#fffdeb,#fffdeb) center top / 4% 37% no-repeat,
+    radial-gradient(circle, #1d1d1b 0 53%, #10100f 54%, #444 56%, #111 58%, transparent 59%),
+    repeating-conic-gradient(#10100f 0 2deg,#41413d 2deg 3deg,#121210 4deg 6deg);
+  border: 2px solid #090908;
+  outline: 1px solid #777;
+  box-shadow: 0 0 0 4px #111, 0 2px 6px 5px #0008;
+  transform: rotate(var(--angle, -56deg));
+  transition: transform .24s ease-out;
+}
+.instrument a:nth-child(2) { --angle: 18deg }
+.instrument a:nth-child(3) { --angle: 85deg }
+.instrument a:is(:hover, :focus-visible) .dial::after { transform: rotate(calc(var(--angle, -56deg) + 35deg)) }
+.modules { display: flex; justify-content: space-evenly; padding-top: 4%; border-top: 1px solid #888; font-size: 14px }
+.modules a::before { content: ""; display: inline-block; margin-right: .6em; width: .68em; height: .68em; border: 1px solid; border-radius: 50% }
+.modules a:hover::before { background: currentColor }
+.manual { border-top: 2px solid; padding-top: 2rem }
+.manual h2 { margin-bottom: .5em }
+.manual nav { display: grid; grid-template-rows: repeat(4, auto); grid-auto-flow: column; grid-template-columns: 1fr 1fr; column-gap: 6% }
+.manual nav a { padding: .6em 0; border-bottom: 1px solid var(--rule); line-height: 1.25 }
+.manual nav a::after { content: "→"; float: right }
+.article { max-width: 820px; margin: 4rem auto; overflow-wrap: anywhere }
+.article { border-top: 2px solid; padding-top: 2rem; margin-top: 5rem }
+.kicker { font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: .12em }
+.article h2 { font-size: clamp(2.4rem, 5vw, 4rem); margin: .4em 0 }
+.article h3 { font-size: 1.85rem; margin: 1.6em 0 .55em }
+:target { scroll-margin-top: 2rem }
+footer { border-top: 2px solid; padding-top: 1.4rem; display: flex; flex-wrap: wrap; gap: 1rem; font-size: .9rem }
+footer span { margin-right: auto }
+code, pre { font: .92em/1.6 ui-monospace, monospace }
+pre { background: var(--ink); color: var(--paper); padding: 1rem; overflow: auto }
+pre code { font-size: inherit }
+@media (max-width: 830px) {
+  .intro, .manual { grid-template-columns: 1fr; gap: 2rem }
+  .intro h1 { font-size: min(16vw, 6rem) }
+  .intro p { max-width: 50ch }
+  .article { margin: 2rem auto }
+}
+@media (max-width: 560px) {
+  header { gap: .95rem; font-size: 13px; height: 64px }
+  .brand { font-size: 19px }
+  .instrument { padding: 9% 4% }
+  .modules, .instrument nav a { font-size: 13px }
+  .dial { margin-bottom: 4% }
+  .manual nav { display: flex; flex-direction: column }
+}
+@media (prefers-reduced-motion: reduce) { .dial::after { transition: none } }
+@media (max-width: 390px) {
+  header { gap: .65rem; font-size: 12px }
+  .brand svg { display: none }
 }

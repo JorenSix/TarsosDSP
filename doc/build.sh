@@ -5,7 +5,8 @@ mkdir -p build/pages
 cp doc/index.html doc/style.css build/pages/
 javadoc --release 11 -quiet -encoding UTF-8 -Xdoclint:all,-missing \
   -d build/pages/doc -doctitle 'TarsosDSP API' \
-  -top '<a href="{@docRoot}/../index.html">TarsosDSP home</a>' \
+  --add-stylesheet doc/manual.css \
+  -top '<a class="manual-home" href="{@docRoot}/../index.html">← TarsosDSP</a>' \
   --module-source-path 'TarsosDSP.core=core/src/main/java' \
   --module-source-path 'TarsosDSP.jvm=jvm/src/main/java' \
   --module TarsosDSP.core,TarsosDSP.jvm
