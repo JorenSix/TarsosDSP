@@ -26,26 +26,20 @@ package be.tarsos.dsp.ui.layers;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.sound.sampled.UnsupportedAudioFileException;
-
 import be.tarsos.dsp.AudioDispatcher;
-import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
 import be.tarsos.dsp.beatroot.BeatRootOnsetEventHandler;
-import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.onsets.ComplexOnsetDetector;
-import be.tarsos.dsp.onsets.OnsetHandler;
 import be.tarsos.dsp.ui.Axis;
 import be.tarsos.dsp.ui.CoordinateSystem;
 
-public class BeatLayer implements Layer {
+public class BeatLayer extends AnalysisLayer {
 
-	private final List<Double> onsets; // in seconds
-	private final List<Double> beats; //in seconds
+	private List<Double> onsets; // in seconds
+	private List<Double> beats; //in seconds
 	private final CoordinateSystem cs; 
 	private final Color onsetColor;
 	private final Color beatColor;
@@ -68,7 +62,7 @@ public class BeatLayer implements Layer {
 		this.showBeats = showBeats;
 		this.showOnsets = showOnsets;
 		this.audioFile = audioFile;	
-		initialise();
+
 	}
 	
 	public void draw(Graphics2D graphics){
@@ -91,42 +85,30 @@ public class BeatLayer implements Layer {
 	}
 	
 
+	@Override void refresh() { initialise(); }
+
 	public void initialise() {
-	
-		try {
-			AudioDispatcher adp = AudioDispatcherFactory.fromFile(audioFile, frameSize,overlap);
-			float sampleRate = adp.getFormat().getSampleRate();
-			
-			final double lag =  frameSize / sampleRate / 2.0;// in seconds
-			final ComplexOnsetDetector detector = new ComplexOnsetDetector(frameSize);
-			final BeatRootOnsetEventHandler broeh = new BeatRootOnsetEventHandler();
+		submit(task -> {
+			AudioDispatcher adp = task.open(audioFile, frameSize, overlap);
+			double lag = frameSize / (2.0 * adp.getFormat().getSampleRate());
+			List<Double> detected = new ArrayList<>();
+			List<Double> tracked = new ArrayList<>();
+			ComplexOnsetDetector detector = new ComplexOnsetDetector(frameSize);
+			BeatRootOnsetEventHandler handler = new BeatRootOnsetEventHandler();
+			detector.setHandler((time, salience) -> {
+				detected.add(time - lag);
+				if (showBeats) handler.handleOnset(time - lag, salience);
+			});
 			adp.addAudioProcessor(detector);
-			adp.addAudioProcessor(new AudioProcessor() {
-				public void processingFinished() {
-					broeh.trackBeats(new OnsetHandler() {
-//						@Override
-						public void handleOnset(double time, double salience) {
-							beats.add(time-lag);
-						}
-					});
-				}
-				public boolean process(AudioEvent audioEvent) {
-					return true;
-				}
-			});
-			detector.setHandler(new OnsetHandler() {
-//				@Override
-				public void handleOnset(double time, double salience) {
-					onsets.add(time - lag);
-					broeh.handleOnset(time - lag, salience);
-				}
-			});
-			new Thread(adp).start();
-		} catch (UnsupportedAudioFileException e) {
-			e.printStackTrace();
-		} catch (IOException e2){
-			e2.printStackTrace();
-		}
+			adp.run();
+			if (showBeats && !task.isCancelled() && !detected.isEmpty()) {
+				handler.trackBeats((time, salience) -> tracked.add(time - lag));
+			}
+			return () -> {
+				onsets = detected;
+				beats = tracked;
+			};
+		});
 	}
 
 	@Override

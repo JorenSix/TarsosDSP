@@ -9,7 +9,6 @@ import java.util.TreeMap;
 import be.tarsos.dsp.AudioDispatcher;
 import be.tarsos.dsp.AudioEvent;
 import be.tarsos.dsp.AudioProcessor;
-import be.tarsos.dsp.io.jvm.AudioDispatcherFactory;
 import be.tarsos.dsp.ui.Axis;
 import be.tarsos.dsp.ui.CoordinateSystem;
 import be.tarsos.dsp.ui.layers.TooltipLayer.TooltipTextGenerator;
@@ -17,7 +16,7 @@ import be.tarsos.dsp.util.PitchConverter;
 import be.tarsos.dsp.wavelet.HaarWaveletTransform;
 import be.tarsos.dsp.wavelet.lift.Daubechies4Wavelet;
 
-public class Scalogram implements Layer, Runnable, TooltipTextGenerator {
+public class Scalogram extends AnalysisLayer implements Runnable, TooltipTextGenerator {
 	
 	private final String audioFile;
 	private TreeMap<Double,ScalogramFrame> features;
@@ -26,7 +25,6 @@ public class Scalogram implements Layer, Runnable, TooltipTextGenerator {
 		this.audioFile = audioFile;
 		this.cs = cs;
 		features = null;
-		new Thread(this,"Extract Scalogram").start();
 	}	
 
 	@Override
@@ -72,38 +70,31 @@ public class Scalogram implements Layer, Runnable, TooltipTextGenerator {
 		return "Scalogram";
 	}
 
-
+	@Override void refresh() { run(); }
 
 	@Override
 	public void run() {
-		AudioDispatcher adp = AudioDispatcherFactory.fromPipe(audioFile, 44100, 131072, 0);
-		adp.addAudioProcessor(new AudioProcessor() {
-			
-			Daubechies4Wavelet wt = new Daubechies4Wavelet();
-			TreeMap<Double,ScalogramFrame> calculatigFeatures = new TreeMap<Double, Scalogram.ScalogramFrame>();
-			ScalogramFrame prevFrame;
-			@Override
-			public boolean process(AudioEvent audioEvent) {
-			float[] audioBuffer = audioEvent.getFloatBuffer().clone();
-				wt.forwardTrans(audioBuffer);
-				float currentMax = 0;
-				if(prevFrame != null){
-					currentMax = prevFrame.currentMax * 0.99f;
+		submit(task -> {
+			AudioDispatcher adp = task.open(new java.io.File(audioFile), 131072, 0);
+			TreeMap<Double, ScalogramFrame> frames = new TreeMap<>();
+			adp.addAudioProcessor(new AudioProcessor() {
+				final Daubechies4Wavelet wt = new Daubechies4Wavelet();
+				float peak;
+				@Override public boolean process(AudioEvent event) {
+					float[] buffer = event.getFloatBuffer().clone();
+					wt.forwardTrans(buffer);
+					ScalogramFrame frame = new ScalogramFrame(buffer, peak * 0.99f, event.getSampleRate());
+					frames.put(event.getTimeStamp(), frame);
+					peak = frame.currentMax;
+					return true;
 				}
-				ScalogramFrame currentFrame = new ScalogramFrame(audioBuffer,currentMax);
-				calculatigFeatures.put(audioEvent.getTimeStamp(),currentFrame);
-				prevFrame = currentFrame;
-				return true;
-			}
-			
-			@Override
-			public void processingFinished() {
-				features = calculatigFeatures;
-			}
+				@Override public void processingFinished() {}
+			});
+			adp.run();
+			return () -> features = frames;
 		});
-		adp.run();
 	}
-	
+
 	private static class ScalogramFrame{
 		float[][] dataPerScale;
 		float[] durationsOfBlockPerLevel;
@@ -112,7 +103,7 @@ public class Scalogram implements Layer, Runnable, TooltipTextGenerator {
 		
 		float currentMax;
 		
-		public ScalogramFrame(float[] transformedData, float currentMax){
+		public ScalogramFrame(float[] transformedData, float currentMax, float sampleRate){
 			this.currentMax = currentMax;
 			int levels = HaarWaveletTransform.log2(transformedData.length);
 			dataPerScale = new float[levels][];
@@ -122,8 +113,8 @@ public class Scalogram implements Layer, Runnable, TooltipTextGenerator {
 			for(int i = 0 ; i <levels; i++){
 				int samples = HaarWaveletTransform.pow2(i);
 				dataPerScale[i] = new float[samples];
-				durationsOfBlockPerLevel[i] = (131072/(float) samples)/44100.0f;
-				stopFrequencyPerLevel[i] = (float)PitchConverter.hertzToAbsoluteCent(44100/(float)HaarWaveletTransform.pow2(levels-i));
+				durationsOfBlockPerLevel[i] = (131072/(float) samples)/sampleRate;
+				stopFrequencyPerLevel[i] = (float)PitchConverter.hertzToAbsoluteCent(sampleRate/(float)HaarWaveletTransform.pow2(levels-i));
 				if(i>0){
 					startFrequencyPerLevel[i] = stopFrequencyPerLevel[i-1];
 				}

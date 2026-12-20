@@ -1,5 +1,7 @@
 package be.tarsos.dsp.ui.layers;
 
+import javax.swing.Timer;
+import be.tarsos.dsp.ui.LinkedPanel;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics2D;
@@ -12,13 +14,11 @@ import java.awt.geom.Point2D;
 import be.tarsos.dsp.ui.Axis;
 import be.tarsos.dsp.ui.CoordinateSystem;
 
-public class TooltipLayer implements Layer, MouseMotionListener,MouseListener{
+public class TooltipLayer implements ManagedLayer, MouseMotionListener,MouseListener{
 
-	private boolean enableTooltip = false;
-	private int millisecondsBeforAppearance = 1000;
-	private long mouseStoppedAtMilliseconds = System.currentTimeMillis();
-	private Point lastPoint = null;
-	private Point lastDrawnPoint = null;
+	private final Timer timer;
+	private boolean visible;
+	private Point lastPoint;
 	private Component component = null;
 	private final CoordinateSystem cs;
 	
@@ -43,32 +43,30 @@ public class TooltipLayer implements Layer, MouseMotionListener,MouseListener{
 		this.cs = cs;
 		this.tooltipTextGenerator = tooltipTextGenerator;
 		
-		Thread checkToolTipNeededThread = new Thread(new Runnable(){
-			private void sleep(){
-				try {
-					Thread.sleep(30);
-				} catch (InterruptedException e) {
-					//Ignore
-				}
+		timer = new Timer(1000, event -> {
+			if (component != null) {
+				visible = true;
+				component.repaint();
 			}
-			@Override
-			public void run() {
-				while(true){
-					sleep();
-					long diff = System.currentTimeMillis() - mouseStoppedAtMilliseconds;
-					if(component!=null && diff > millisecondsBeforAppearance && lastDrawnPoint != lastPoint){
-						component.repaint();
-					}
-				}
-			}},"Tooltip Repaint Check");
-		checkToolTipNeededThread.start();
+		});
+		timer.setRepeats(false);
 	}
-	
-	
+
+	@Override public void attach(LinkedPanel panel) {}
+
+	@Override public void detach() {
+		timer.stop();
+		if (visible) component.repaint();
+		visible = false;
+		component = null;
+		lastPoint = null;
+	}
+
+	boolean pending() { return timer.isRunning(); }
+
 	@Override
 	public void draw(Graphics2D graphics) {
-		long diff = System.currentTimeMillis() - mouseStoppedAtMilliseconds;
-		if(enableTooltip &&  diff > millisecondsBeforAppearance){
+		if (visible) {
 			Point2D unitPoint = LayerUtilities.pixelsToUnits(graphics, (int) lastPoint.getX(), (int) lastPoint.getY());
 			
 			int textYOffset = Math.round(LayerUtilities.pixelsToUnits(graphics,10, false));
@@ -77,7 +75,6 @@ public class TooltipLayer implements Layer, MouseMotionListener,MouseListener{
 			String text = tooltipTextGenerator.generateTooltip(cs, unitPoint);
 			
 			LayerUtilities.drawString(graphics,text,unitPoint.getX() + textXOffset,unitPoint.getY()+textYOffset,false,true,Color.white,Color.black);
-			lastDrawnPoint = lastPoint;
 		}		
 	}
 
@@ -86,41 +83,19 @@ public class TooltipLayer implements Layer, MouseMotionListener,MouseListener{
 		return "Tooltip Layer";
 	}
 
-	@Override
-	public void mouseDragged(MouseEvent e) {
-		enableTooltip = false;
-	}
+	@Override public void mouseDragged(MouseEvent e) { detach(); }
+	@Override public void mouseClicked(MouseEvent e) {}
+	@Override public void mousePressed(MouseEvent e) { detach(); }
+	@Override public void mouseReleased(MouseEvent e) { mouseMoved(e); }
+	@Override public void mouseEntered(MouseEvent e) { mouseMoved(e); }
+	@Override public void mouseExited(MouseEvent e) { detach(); }
 
 	@Override
 	public void mouseMoved(MouseEvent e) {
 		lastPoint = e.getPoint();
 		component = e.getComponent();
-		mouseStoppedAtMilliseconds = System.currentTimeMillis();
-	}
-
-	@Override
-	public void mouseClicked(MouseEvent e) {
-	}
-
-	@Override
-	public void mousePressed(MouseEvent e) {
-		enableTooltip = false;
-	}
-
-	@Override
-	public void mouseReleased(MouseEvent e) {
-		enableTooltip = true;
-	}
-
-	@Override
-	public void mouseEntered(MouseEvent e) {
-		lastPoint = e.getPoint();
-		component = e.getComponent();
-		enableTooltip = true;
-	}
-
-	@Override
-	public void mouseExited(MouseEvent e) {
-		enableTooltip = false;
+		if (visible) component.repaint();
+		visible = false;
+		timer.restart();
 	}
 }
