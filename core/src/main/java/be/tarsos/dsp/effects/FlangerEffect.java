@@ -196,4 +196,13 @@ public class FlangerEffect implements AudioProcessor {
 		this.wet = (float) wet;
 		this.dry = (float) (1 - wet);
 	}
+
+	/**
+	 * Sets the original signal level and the complementary delayed level.
+	 * @param dry original signal fraction from zero to one
+	 */
+	public void setDry(double dry) {
+		this.dry = (float) dry;
+		this.wet = (float) (1 - dry);
+	}
 }

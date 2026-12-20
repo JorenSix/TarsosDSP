@@ -51,7 +51,7 @@
   <article class="article" id="start">
     <div class="kicker">TarsosDSP / User manual</div>
     <h2>Getting started</h2>
-    <p>This guide uses TarsosDSP 2.5 and Java 11 or later. The <a href="doc/">Javadoc</a> tracks <a href="https://github.com/JorenSix/TarsosDSP/tree/master">master</a> and includes unreleased changes.</p>
+    <p>This guide uses TarsosDSP 2.6.0 and Java 11 or later. The <a href="doc/">Javadoc</a> tracks <a href="https://github.com/JorenSix/TarsosDSP/tree/master">master</a> and may include unreleased changes.</p>
     <h3>Add the library</h3>
     <p>Add the repository and both modules to <code>build.gradle</code> for desktop file input. Use just <code>core</code> if you already have samples.</p>
 <pre><code>repositories {
@@ -59,8 +59,8 @@
 }
 
 dependencies {
-    implementation 'be.tarsos.dsp:core:2.5'
-    implementation 'be.tarsos.dsp:jvm:2.5'
+    implementation 'be.tarsos.dsp:core:2.6.0'
+    implementation 'be.tarsos.dsp:jvm:2.6.0'
 }</code></pre>
     <a href="https://github.com/JorenSix/TarsosDSP#quickly-getting-started-with-tarsosdsp">Maven instructions ↗</a>
     <h3 id="pitch">Detect pitch in a WAV file</h3>
@@ -88,13 +88,13 @@ public class Pitch {
     }
 }</code></pre>
     <p>The dispatcher reads 2,048 samples per block with 1,024 samples of overlap. The <a href="doc/TarsosDSP.core/be/tarsos/dsp/pitch/PitchProcessor.html">pitch processor</a> uses YIN to estimate the pitch. Each pitched block prints its start time in seconds and frequency in hertz.</p>
-    <h3>Working with the development branch</h3>
-    <p>Build from source for these changes. For stereo PCM, use <code>AudioDispatcherFactory.fromFileMono(file, 2048, 1024)</code> to average the channels. Pass a fourth argument of <code>0</code> to select the left channel.</p>
-    <p>For compressed audio or HTTP(S) streams, install FFmpeg and run <code>ffmpeg -version</code>. The <a href="doc/TarsosDSP.core/be/tarsos/dsp/io/PipeDecoder.html">decoder</a> uses PATH or an explicit executable. See the <a href="https://github.com/JorenSix/TarsosDSP#audio-io-in-the-development-branch">installation and recording guide</a>.</p>
+    <h3>Audio input and recording</h3>
+    <p>For stereo PCM, use <code>AudioDispatcherFactory.fromFileMono(file, 2048, 1024)</code> to average the channels. Pass a fourth argument of <code>0</code> to select the left channel.</p>
+    <p>For compressed audio or HTTP(S) streams, install FFmpeg and run <code>ffmpeg -version</code>. The <a href="doc/TarsosDSP.core/be/tarsos/dsp/io/PipeDecoder.html">decoder</a> uses PATH or an explicit executable. See the <a href="https://github.com/JorenSix/TarsosDSP#audio-io">installation and recording guide</a>.</p>
     <p>Call <code>stop()</code> to save a recording early. On processing failure, <a href="doc/TarsosDSP.jvm/be/tarsos/dsp/io/jvm/WaveformWriter.html">WaveformWriter</a> discards the take and keeps the previous file. Use <a href="doc/TarsosDSP.core/be/tarsos/dsp/FailureAwareAudioProcessor.html">FailureAwareAudioProcessor</a> for custom failure handling.</p>
     <h3>Listen to the effects</h3>
-<pre><code>./gradlew shadowJar
-java -jar examples/build/libs/examples-all.jar</code></pre>
+    <p><a href="https://github.com/JorenSix/TarsosDSP/releases/tag/v2.6.0">Download the examples JAR</a> and open Audio Explorer with Java 17 or newer.</p>
+<pre><code>java -jar tarsosdsp-examples-2.6.0.jar</code></pre>
     <p>Choose Audio compression and press Play for a repeating musical phrase. Lower the bit depth and listen to the note tails. For Echo, put on headphones, select a microphone and press Start.</p>
     <a href="#api">↑ Documentation index</a>
   </article>

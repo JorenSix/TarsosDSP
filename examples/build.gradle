@@ -17,3 +17,9 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":jvm"))
 }
+
+// Keep the documented local launcher name. Releases use a versioned copy.
+shadowJar {
+    archiveFileName = 'examples-all.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

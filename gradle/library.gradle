@@ -1,5 +1,4 @@
 group = 'be.tarsos.dsp'
-version = '2.5'
 
 java {
     // Java 11 is the published bytecode floor for downstream consumers.
@@ -12,6 +11,15 @@ java {
 }
 
 apply from: rootProject.file('gradle/java.gradle')
+
+// JDK 11 embeds wall-clock timestamps in nested Javadoc search ZIPs.
+javadoc {
+    javadocTool = javaToolchains.javadocToolFor {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+    options.addStringOption('-release', '11')
+    options.locale = 'en_US'
+}
 
 publishing {
     publications {
@@ -45,6 +53,11 @@ publishing {
     }
 
     repositories {
+        maven {
+            name = 'staging'
+            url = rootProject.layout.buildDirectory.dir('staging')
+        }
+
         //Github packages repository. Unfortunately authentication is also needed for public
         //packages, which limits the use of it altogether.
         //It is, however, a practical backup...

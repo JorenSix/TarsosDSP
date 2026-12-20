@@ -8,7 +8,9 @@ TarsosDSP is a Java library for audio processing. Its aim is to provide an easy-
 
 TarsosDSP features an implementation of a percussion onset detector and a number of **pitch detection algorithms**: YIN, the Mcleod Pitch method and a “Dynamic Wavelet Algorithm Pitch Tracking” algorithm. Also included is a **Goertzel DTMF** (Dual tone multi frequency) decoding algorithm, a time stretch algorithm (WSOLA), resampling, **filters**, simple synthesis, some **audio effects**, and a pitch shifting algorithm.
 
-To show the capabilities of the library, [TarsosDSP example applications](http://0110.be/tag/TarsosDSP) are available. Head over to the [TarsosDSP release directory](http://0110.be/releases/TarsosDSP/) for freshly baked binaries and code smell free (that is the goal anyway), oven-fresh sources.
+[Download TarsosDSP 2.6.0](https://github.com/JorenSix/TarsosDSP/releases/tag/v2.6.0) · [Release notes](CHANGELOG.md)
+
+Try Audio Explorer with Java 17 or newer. Download the standalone examples JAR from the release and run `java -jar tarsosdsp-examples-2.6.0.jar`.
 
 ## Quickly Getting Started with TarsosDSP
 
@@ -24,8 +26,8 @@ repositories {
     }
 }
 dependencies {
-    implementation 'be.tarsos.dsp:core:2.5'
-    implementation 'be.tarsos.dsp:jvm:2.5'
+    implementation 'be.tarsos.dsp:core:2.6.0'
+    implementation 'be.tarsos.dsp:jvm:2.6.0'
 }
 ```
 
@@ -40,12 +42,12 @@ Add this to your **pom.xml** file:
 <dependency>
   <groupId>be.tarsos.dsp</groupId>
   <artifactId>core</artifactId>
-  <version>2.5</version>
+  <version>2.6.0</version>
 </dependency>
 <dependency>
   <groupId>be.tarsos.dsp</groupId>
   <artifactId>jvm</artifactId>
-  <version>2.5</version>
+  <version>2.6.0</version>
 </dependency>
 ```
 
@@ -107,9 +109,7 @@ your own PCM stream, wrap it in `MonoAudioInputStream` before constructing the d
 - Timestamps describe newly read source frames, excluding overlap and padding. Progress is a fraction at the start of the block, or -1 for an unknown length.
 - `RateTransposer` emits variable-length, non-overlapping blocks. During filter warmup it can skip downstream processing. For offline conversion with an explicit final flush use `Resampler`.
 
-### Audio I/O in the development branch
-
-The following changes are available when building from source. The published 2.5 release predates these APIs.
+### Audio I/O
 
 - For microphone input, use `AudioDispatcherFactory.fromDefaultMicrophone(1024, 0)` or pass a Java Sound `Mixer.Info` to `fromMicrophone(mixer, 1024, 0)`. The selected device must support 44.1 kHz mono capture.
 - For compressed files or HTTP(S) streams use `AudioDispatcherFactory.fromPipe(source, 44100, 2048, 1024)`. Install FFmpeg with `brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu, or use the [FFmpeg download page](https://ffmpeg.org/download.html) for Windows. Check `ffmpeg -version` in the environment that launches Java. The deprecated `FFMPEGDownloader` only searches PATH. Automatic downloads and implicit cache lookup have been removed.
@@ -186,6 +186,9 @@ TarsosDSP borrows algorithms from various other libraries and research papers. B
 - The granulator is developed for [the beads project](http://www.beadsproject.net/). It was released under a GPL-license.
 
 ## Changelog
+
+[Version 2.6.0 and newer](CHANGELOG.md)
+
 
 ### Version 1.0 (2012-04-24)
 First release which includes several pitch trackers and a time stretching algorithm, amongst other things. Downloads and javadoc API can be found at the [TarsosDSP release directory](http://0110.be/releases/TarsosDSP/)
