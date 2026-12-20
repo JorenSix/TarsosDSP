@@ -1,0 +1,28 @@
+import java.text.SimpleDateFormat
+
+apply from: rootProject.file('gradle/testing.gradle')
+
+ext.moduleName = "TarsosDSP.${project.name}"
+
+repositories {
+    mavenCentral()
+}
+
+javadoc {
+    options.addStringOption("encoding", "UTF-8")
+}
+
+tasks.withType(JavaCompile) {
+    options.deprecation = true
+    options.encoding = "UTF-8"
+}
+
+jar {
+    manifest.attributes(
+            "Build-Version": project.version,
+            "Build-By" : System.properties['user.name'],
+            "Build-Date": new SimpleDateFormat("yyyy-MM-dd").format(new Date()),
+            'Build-JDK' : "${System.properties['java.version']} (${System.properties['java.vendor']} ${System.properties['java.vm.version']})",
+            'Build-OS'  : "${System.properties['os.name']} ${System.properties['os.arch']} ${System.properties['os.version']}"
+    )
+}
