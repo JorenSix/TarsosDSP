@@ -51,7 +51,7 @@ JAVA
 # Compile once against the last published 2.x API and link against the candidate.
 mkdir -p build/compat
 for module in core jvm; do
-    curl -fsS --retry 3 "https://mvn.0110.be/releases/$repo/$module/2.5/$module-2.5.jar" \
+    curl -fsS --retry 3 "https://mvn.0110.be/releases/be/tarsos/dsp/$module/2.5/$module-2.5.jar" \
         -o "build/compat/$module.jar"
 done
 javac --release 11 -cp 'build/compat/*' -d build/compat build/consumer/src/Consumer.java
