@@ -30,6 +30,8 @@ import be.tarsos.dsp.util.fft.HammingWindow;
 import be.tarsos.dsp.util.fft.HannWindow;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 public class MFCCTest {
@@ -64,6 +66,32 @@ public class MFCCTest {
             new HannWindow().apply(samples);
             unwindowed.process(event);
             assertArrayEquals(unwindowed.getMFCC(), hann.getMFCC(), 1e-4f);
+        }
+    }
+
+    @Test
+    void filterBankStaysWithinConfiguredFrequencies() {
+        MFCC mfcc = new MFCC(1024, 44100, 40, 50, 300, 3000);
+        int[] edges = mfcc.getCenterFrequencies();
+        int lowest = Math.round(300 / 44100f * 1024);
+        int highest = Math.round(3000 / 44100f * 1024);
+        assertEquals(lowest, edges[0]);
+        assertEquals(highest, edges[edges.length - 1]);
+
+        // Energy outside 300 Hz to 3000 Hz does not reach any filter.
+        float[] spectrum = new float[1024];
+        Arrays.fill(spectrum, 0, lowest, 1);
+        Arrays.fill(spectrum, highest + 1, spectrum.length, 1);
+        assertArrayEquals(new float[50], mfcc.melFilter(spectrum, edges));
+    }
+
+    @Test
+    void filterBankEndsAtNyquistAtMost() {
+        for (int size : new int[]{511, 512, 1024}) {
+            int[] defaults = new MFCC(size, 16000).getCenterFrequencies();
+            assertEquals(size / 2, defaults[defaults.length - 1]);
+            int[] tooHigh = new MFCC(size, 16000, 13, 26, 100, 16000).getCenterFrequencies();
+            assertEquals(size / 2, tooHigh[tooHigh.length - 1]);
         }
     }
 
