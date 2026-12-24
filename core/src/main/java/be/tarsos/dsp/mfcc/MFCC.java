@@ -143,7 +143,9 @@ public class MFCC implements AudioProcessor {
         centerFrequencies = new int[amountOfMelFilters + 2];
 
         centerFrequencies[0] = Math.round(lowerFilterFreq / sampleRate * samplesPerFrame);
-        centerFrequencies[centerFrequencies.length - 1] = (int) (samplesPerFrame / 2);
+        //The last filter ends at the configured upper frequency, never past Nyquist.
+        centerFrequencies[centerFrequencies.length - 1] = Math.min(
+                Math.round(upperFilterFreq / sampleRate * samplesPerFrame), samplesPerFrame / 2);
 
         double mel[] = new double[2];
         mel[0] = freqToMel(lowerFilterFreq);
