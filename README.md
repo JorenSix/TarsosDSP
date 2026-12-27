@@ -111,6 +111,7 @@ your own PCM stream, wrap it in `MonoAudioInputStream` before constructing the d
 
 ### Audio I/O
 
+- `TarsosDSPAudioFloatConverter` preserves signed 16-bit PCM samples when converting to floats and back in either byte order. It rounds to the nearest sample, with ties going to the even value.
 - For microphone input, use `AudioDispatcherFactory.fromDefaultMicrophone(1024, 0)` or pass a Java Sound `Mixer.Info` to `fromMicrophone(mixer, 1024, 0)`. The selected device must support 44.1 kHz mono capture.
 - For compressed files or HTTP(S) streams use `AudioDispatcherFactory.fromPipe(source, 44100, 2048, 1024)`. Install FFmpeg with `brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu, or use the [FFmpeg download page](https://ffmpeg.org/download.html) for Windows. Check `ffmpeg -version` in the environment that launches Java. The deprecated `FFMPEGDownloader` only searches PATH. Automatic downloads and implicit cache lookup have been removed.
 - To select an executable for one stream, pass a decoder explicitly. Only use the legacy shell template with trusted commands and inputs.
