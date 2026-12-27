@@ -59,6 +59,8 @@ import be.tarsos.dsp.io.TarsosDSPAudioFormat.Encoding;
 /**
  * This class is used to convert between 8,16,24,32,32+ bit signed/unsigned
  * big/litle endian fixed/floating point byte buffers and float buffers.
+ * Signed 16-bit PCM encoding rounds to the nearest sample (ties to even)
+ * so that decoding and re-encoding an unchanged sample preserves its value.
  * 
  * @author Karl Helgason
  */
@@ -408,7 +410,7 @@ public abstract class TarsosDSPAudioFloatConverter {
             int ox = out_offset;
             int len = in_offset + in_len;
             for (int ix = in_offset; ix < len; ix++) {
-                int x = (int) (in_buff[ix] * 32767.0);
+                int x = (int) Math.rint(in_buff[ix] * 32767.0);
                 out_buff[ox++] = (byte) x;
                 out_buff[ox++] = (byte) (x >>> 8);
             }
@@ -434,7 +436,7 @@ public abstract class TarsosDSPAudioFloatConverter {
             int ix = in_offset;
             int ox = out_offset;
             for (int i = 0; i < in_len; i++) {
-                int x = (int) (in_buff[ix++] * 32767.0);
+                int x = (int) Math.rint(in_buff[ix++] * 32767.0);
                 out_buff[ox++] = (byte) (x >>> 8);
                 out_buff[ox++] = (byte) x;
             }
